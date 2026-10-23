@@ -77,7 +77,7 @@
 
 		summon
 			New()
-				flick("skeleton_summon", src)
+				FLICK("skeleton_summon", src)
 				..()
 
 
@@ -205,7 +205,7 @@
 	name = "broken air monitor"
 	desc = "Something has broken this air monitor."
 	icon = 'icons/obj/monitors.dmi'
-	icon_state = "alarmx"
+	icon_state = "alarm_broken"
 	anchored = ANCHORED
 
 /obj/fakeobject/shuttlethruster
@@ -216,6 +216,7 @@
 	anchored = ANCHORED
 	density = 1
 	opacity = 0
+	provides_grip = TRUE
 
 /obj/fakeobject/shuttleweapon
 	name = "weapons unit"
@@ -262,6 +263,7 @@
 	anchored = ANCHORED
 	density = 1
 	opacity = 0
+	provides_grip = TRUE
 
 /obj/fakeobject/falseladder
 	name = "ladder"
@@ -347,7 +349,7 @@
 	density = 1
 
 /obj/fakeobject/lawrack
-	name = "defunct AI Law Mount Rack"
+	name = "defunct AI Law Rack"
 	desc = "A large electronics rack that can contain AI Law Circuits, to modify the behavior of connected AIs. This one looks non-functional."
 	icon = 'icons/obj/large/32x48.dmi'
 	icon_state = "airack_empty"
@@ -445,6 +447,8 @@
 	icon_state = "bigcabinet1"
 	bound_width = 32
 	bound_height = 64
+	anchored = ANCHORED
+	density = 1
 
 	gauges
 		icon_state = "bigcabinet2"
@@ -473,6 +477,8 @@
 	icon_state = "bigatmos1"
 	bound_width = 32
 	bound_height = 64
+	anchored = ANCHORED
+	density = 1
 
 	bigatmos2
 		icon_state = "bigatmos2"
@@ -487,6 +493,8 @@
 	icon_state = "displays"
 	bound_width = 64
 	bound_height = 64
+	anchored = ANCHORED
+	density = 1
 
 	gauges
 		icon_state = "gauges"
@@ -506,6 +514,8 @@
 	icon_state = "tower1"
 	bound_width = 32
 	bound_height = 32 // ignore the top part i guess
+	anchored = ANCHORED
+	density = 1
 
 	tower2
 		icon_state = "tower2"

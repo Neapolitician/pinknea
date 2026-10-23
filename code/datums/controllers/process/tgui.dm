@@ -16,28 +16,38 @@ var/global/datum/controller/process/tgui/tgui_process
 	var/list/all_uis = list()
 	/// The HTML base used for all UIs.
 	var/basehtml
-	/// The polyfills uses for all UIs |GOONSTATION-ADD|
-	var/polyfill
+
 
 /datum/controller/process/tgui/setup()
 	name = "tgui"
 	schedule_interval = 0.9 SECONDS
 	try
-		basehtml = grabResource("tgui/tgui.html") // |GOONSTATION-CHANGE|
-		polyfill = grabResource("tgui/tgui-polyfill.min.js") // |GOONSTATION-CHANGE|
-		polyfill = "<script>\n[polyfill]\n</script>"
-		setupBaseHtml()
+		basehtml = getBaseHTML() // |GOONSTATION-CHANGE|
 	catch(var/exception/e)
-		stack_trace("Unable to load tgui.html, retrying in 10 seconds.\n[e]")
-		SPAWN(10 SECONDS)
-			basehtml = grabResource("tgui/tgui.html")
-			polyfill = grabResource("tgui/tgui-polyfill.min.js")
-			polyfill = "<script>\n[polyfill]\n</script>"
-			setupBaseHtml()
+		stack_trace("Unable to load tgui.html, retrying in 5 seconds.\n[e]")
+		SPAWN(5 SECONDS)
+			basehtml = getBaseHTML()
+
 	global.tgui_process = src
 
-/datum/controller/process/tgui/proc/setupBaseHtml()
-	basehtml = replacetextEx(basehtml, "<!-- tgui:inline-polyfill -->", polyfill)
+	for (var/datum/asset/asset_type as anything in concrete_typesof(/datum/asset))
+		if (!initial(asset_type.early))
+			continue
+		get_assets(asset_type)
+
+/datum/controller/process/tgui/proc/getBaseHTML()
+	. = grabResource("tgui/tgui.html")
+
+	// Inject inline helper functions
+	var/helpers = grabResource("tgui/setup/helpers.min.js")
+	helpers = "<script type='text/javascript'>\n[helpers]\n</script>"
+	. = replacetextEx(., "<!-- tgui:helpers -->", helpers)
+
+	// Inject inline ntos-error styles
+	var/ntos_error = grabResource("tgui/setup/ntos-error.min.css")
+	ntos_error = "<style type='text/css'>\n[ntos_error]\n</style>"
+	. = replacetextEx(., "<!-- tgui:ntos-error -->", ntos_error)
+
 
 /datum/controller/process/tgui/copyStateFrom(datum/controller/process/target)
 	var/datum/controller/process/tgui/old_tgui = target
@@ -60,6 +70,14 @@ var/global/datum/controller/process/tgui/tgui_process
 		else
 			ui.close(FALSE)
 		scheck()
+
+	// ui_data() may have loaded new icons while processing the interfaces above.
+	if (length(src.all_uis))
+		var/datum/asset/json/icon_ref_map/icon_map = get_assets(/datum/asset/json/icon_ref_map)
+		icon_map.refresh()
+		for (var/datum/tgui/ui as anything in src.all_uis)
+			if (ui.window && ui.window.icon_ref_map_revision != icon_map.revision)
+				ui.window.send_asset(icon_map)
 
 /datum/controller/process/tgui/onKill()
 	close_all_uis()

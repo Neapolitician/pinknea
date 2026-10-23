@@ -6,13 +6,13 @@
  */
 import { Image } from 'tgui-core/components';
 
-import { resource } from '../../../goonstation/cdn';
+import { useResource } from '../../../goonstation/cdn';
 import { AlertContentWindow } from '../types';
 
-export const acw: AlertContentWindow = {
-  title: 'Flocktrace tips',
-  theme: 'flock',
-  content: (
+const FlocktraceContentWindow = () => {
+  const resource = useResource();
+
+  return (
     <div className="traitor-tips">
       <h1 className="center">You are a Flocktrace!</h1>
       <Image
@@ -36,5 +36,11 @@ export const acw: AlertContentWindow = {
         <a href="https://wiki.ss13.co/index.php?search=Flocktrace">the wiki</a>
       </p>
     </div>
-  ),
+  );
+};
+
+export const acw: AlertContentWindow = {
+  title: 'Flocktrace tips',
+  theme: 'flock',
+  component: FlocktraceContentWindow,
 };

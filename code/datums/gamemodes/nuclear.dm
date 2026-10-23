@@ -1,5 +1,9 @@
 ///This amount of potential target locations are picked, up to every defined plant spot for the map
+#ifdef MAP_OVERRIDE_PROBSTATION
+#define AMOUNT_OF_VALID_NUKE_PLANT_LOCATIONS 3
+#else
 #define AMOUNT_OF_VALID_NUKE_PLANT_LOCATIONS 2
+#endif
 
 var/global/list/nuke_op_color_matrix = list("#394470","#c65039", "#63662c")
 var/global/list/nuke_op_camo_matrix = null
@@ -18,7 +22,6 @@ var/global/list/nuke_op_camo_matrix = null
 	var/list/datum/mind/syndicates = list()
 	var/finished = 0
 	var/nuke_detonated = 0 //Has the nuke gone off?
-	var/agent_radiofreq = 0 //:h for syndies, randomized per round
 	var/obj/machinery/nuclearbomb/the_bomb = null
 	var/bomb_check_timestamp = 0 // See check_finished().
 	var/minimum_players = 15 // Minimum ready players for the mode
@@ -106,17 +109,6 @@ var/global/list/nuke_op_camo_matrix = null
 			"the artifact lab" = list(/area/station/science/artifact),
 			"the robotics lab" = list(/area/station/medical/robotics))
 
-		else if (ismap ("DONUT2"))
-			target_locations = list("the cargo bay (QM)" = list(/area/station/quartermaster/office),
-			"the public market" = list(/area/station/crew_quarters/market),
-			"the stock exchange" = list(/area/station/crew_quarters/stockex),
-			"the chapel" = list(/area/station/chapel/sanctuary),
-			"the bridge" = list(/area/station/bridge),
-			"the crew lounge" = list(/area/station/crew_quarters/quarters),
-			"the main brig area" = list(/area/station/security/brig),
-			"the main station pod bay" = list(/area/station/hangar/main))
-
-
 		else // COG1
 			target_locations = list("the main security room" = list(/area/station/security/main),
 			"the central research sector hub" = list(/area/station/science/lobby),
@@ -182,9 +174,6 @@ var/global/list/nuke_op_camo_matrix = null
 		syndicate.special_role = ROLE_NUKEOP
 		possible_syndicates.Remove(syndicate)
 
-	agent_radiofreq = random_radio_frequency()
-	protected_frequencies += agent_radiofreq
-
 	return 1
 
 /datum/game_mode/nuclear/proc/pick_leader()
@@ -195,12 +184,13 @@ var/global/list/nuke_op_camo_matrix = null
 			possible_leaders += mind
 	if(length(possible_leaders))
 		return pick(possible_leaders)
-	else
-		for(var/datum/mind/mind in syndicates)
-			if(mind.current.client?.preferences?.be_syndicate_commander)
-				possible_leaders += mind
+
+	for(var/datum/mind/mind in syndicates)
+		if(mind.current.client?.preferences?.be_syndicate_commander)
+			possible_leaders += mind
 	if(length(possible_leaders))
 		return pick(possible_leaders)
+
 	return pick(syndicates)
 
 /datum/game_mode/nuclear/post_setup()
@@ -245,19 +235,15 @@ var/global/list/nuke_op_camo_matrix = null
 
 	the_bomb = new /obj/machinery/nuclearbomb(pick_landmark(LANDMARK_NUCLEAR_BOMB))
 	the_bomb.gives_medal = TRUE
-	OTHER_START_TRACKING_CAT(the_bomb, TR_CAT_GHOST_OBSERVABLES) // STOP_TRACKING done in bomb/disposing()
-	new /obj/storage/closet/syndicate/nuclear(pick_landmark(LANDMARK_NUCLEAR_CLOSET))
-
-	for(var/turf/T in landmarks[LANDMARK_SYNDICATE_GEAR_CLOSET])
-		new /obj/storage/closet/syndicate/personal(T)
-	for(var/turf/T in landmarks[LANDMARK_SYNDICATE_BOMB])
-	new /obj/spawner/newbomb/timer/syndicate(pick_landmark(LANDMARK_SYNDICATE_BOMB))
-	for(var/turf/T in landmarks[LANDMARK_SYNDICATE_BREACHING_CHARGES])
-		for(var/i = 1 to 5)
-			new /obj/item/breaching_charge/thermite(T)
+	the_bomb.AddElement(/datum/element/ghost_observable)
 
 	for_by_tcl(computer,/obj/machinery/computer/battlecruiser_podbay)
 		auth_computer = computer
+
+	var/list/cairngorm_door_ids = list("cairngorm_podbay", "cairngorm_armory", "cairngorm_medical", "cairngorm_barracks")
+	for_by_tcl(bolter, /obj/machinery/door_control/bolter)
+		if(bolter.id in cairngorm_door_ids)
+			bolter.toggle()
 
 	SPAWN(rand(waittime_l, waittime_h))
 		send_intercept()
@@ -405,15 +391,6 @@ var/global/list/nuke_op_camo_matrix = null
 
 /datum/game_mode/nuclear/send_intercept()
 	..(ticker.minds)
-/datum/game_mode/nuclear/proc/random_radio_frequency()
-	. = 0
-	var/list/blacklisted = list(0, 1451, 1457) // The old blacklist was rather incomplete and thus ineffective (Convair880).
-	blacklisted.Add(R_FREQ_BLACKLIST)
-
-	do
-		. = rand(1352, 1439)
-
-	while (. in blacklisted)
 
 /datum/game_mode/nuclear/proc/create_plant_location_markers(var/list/target_locations, var/list/target_location_names)
 	// Find the centres of the plant sites.

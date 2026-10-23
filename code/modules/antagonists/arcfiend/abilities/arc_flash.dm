@@ -7,6 +7,7 @@
 	pointCost = 50
 	target_anything = TRUE
 	targeted = TRUE
+	aim_assist_radius = 1
 
 	/// The amount of power used when shocking a mob.
 	var/wattage = 600 KILO WATT
@@ -15,10 +16,19 @@
 	/// Max number of additional mobs to chain to.
 	var/chain_count = 2
 
+	tryCast(atom/target, params)
+		if (target == src.holder.owner)
+			return CAST_ATTEMPT_FAIL_CAST_FAILURE
+		if (!ismob(target))
+			boutput(src.holder.owner, SPAN_ALERT("You can only cast this on mobs!"))
+			return CAST_ATTEMPT_FAIL_CAST_FAILURE
+		if (!IN_RANGE(src.holder.owner, target, (WIDE_TILE_WIDTH / 2)))
+			boutput(src.holder.owner, SPAN_ALERT("That is too far away!"))
+			return CAST_ATTEMPT_FAIL_CAST_FAILURE
+		return ..()
+
 	cast(atom/target)
 		. = ..()
-		if (!ismob(target) || target == src.holder.owner || !IN_RANGE(src.holder.owner, target, (WIDE_TILE_WIDTH / 2)))
-			return TRUE
 		arcFlash(src.holder.owner, target, src.wattage)
 
 		var/list/exempt_targets = list(src.holder.owner, target)

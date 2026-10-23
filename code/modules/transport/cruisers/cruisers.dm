@@ -709,7 +709,7 @@
 		var/base_speed = 5
 
 		if(engine)
-			base_speed = (1.5 * engine.speedmod)
+			base_speed = 1.5 // speed modification by equipped engine not implemented - feel free to change
 
 		var/adjustment = (1 - (power_movement / 100)) * base_speed
 		base_speed += adjustment
@@ -848,21 +848,33 @@
 
 	Entered(var/atom/movable/A, atom/oldloc)
 		. = ..()
-		if(!src.is_upper || !ismob(A))
+		if( !ismob(A) || !src.ship)
 			return
 		var/mob/user = A
-		src.ship.subscribe_interior(user)
-		user.set_eye(src.ship)
+
+		// make absolutely SURE they stay synced
+		if (!src.is_upper)
+			src.ship.unsubscribe_interior(user)
+			user.set_eye(null)
+		else
+			src.ship.subscribe_interior(user)
+			user.set_eye(src.ship)
 
 	Exited(atom/movable/A)
 		. = ..()
-		if(!ismob(A))
+		if( !ismob(A) || !src.ship)
 			return
 		if(get_area(A) == src)
 			return
 		var/mob/user = A
-		src.ship.unsubscribe_interior(user)
-		user.set_eye(null)
+
+		// make absolutely SURE they stay synced
+		if (src.is_upper || !istype(get_area(A),/area/cruiser))
+			src.ship.unsubscribe_interior(user)
+			user.set_eye(null)
+		else
+			src.ship.subscribe_interior(user)
+			user.set_eye(src.ship)
 
 /area/cruiser/syndicate/lower
 	name = "Syndicate cruiser interior"
@@ -888,11 +900,7 @@
 
 	New()
 		. = ..()
-		START_TRACKING_CAT(TR_CAT_GHOST_OBSERVABLES)
-
-	disposing()
-		. = ..()
-		STOP_TRACKING_CAT(TR_CAT_GHOST_OBSERVABLES)
+		src.AddElement(/datum/element/ghost_observable)
 
 /obj/machinery/cruiser_status_panel
 	name = "Status panel"

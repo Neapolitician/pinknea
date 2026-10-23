@@ -80,7 +80,7 @@
 		selected_biome = biomes[selected_biome]
 		selected_biome.generate_turf(gen_turf, flags)
 
-		src.lag_check()
+		src.lag_check(flags)
 
 
 ///for the mapgen mountains, temp until we get something better
@@ -91,7 +91,7 @@
 	default_ore = null
 	replace_type = /turf/unsimulated/floor/plating/asteroid/mountain
 
-	destroy_asteroid(var/dropOre=1)
+	destroy_asteroid(var/dropOre=1, var/mob/user, var/mining_type)
 		var/image/weather = GetOverlayImage("weather")
 		var/image/ambient = GetOverlayImage("ambient")
 

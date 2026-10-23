@@ -3,7 +3,7 @@ ADMIN_INTERACT_PROCS(/obj/machinery/flasher, proc/flash)
 /obj/machinery/flasher
 	name = "\improper Mounted Flash"
 	desc = "A wall-mounted flashbulb device."
-	icon = 'icons/obj/stationobjs.dmi'
+	icon = 'icons/obj/flash.dmi'
 	icon_state = "mflash1"
 	var/id = null
 	var/range = 2 //this is roughly the size of brig cell
@@ -210,7 +210,7 @@ ADMIN_INTERACT_PROCS(/obj/machinery/flasher, proc/flash)
 		return
 
 	playsound(src.loc, 'sound/weapons/flash.ogg', 100, 1)
-	flick("[base_state]_flash", src)
+	FLICK("[base_state]_flash", src)
 	ON_COOLDOWN(src, "flash", cooldown_flash)
 	use_power(1000)
 

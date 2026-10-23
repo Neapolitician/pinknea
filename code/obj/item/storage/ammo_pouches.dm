@@ -189,9 +189,9 @@
 	icon_state = "ammopouch-sec"
 	health = 6
 	w_class = W_CLASS_SMALL
-	slots = 6
+	slots = 5
 	opens_if_worn = TRUE
-	spawn_contents = list(/obj/item/handcuffs = 3,\
+	spawn_contents = list(/obj/item/handcuffs = 2,\
 	/obj/item/device/flash,\
 	/obj/item/reagent_containers/food/snacks/donut,\
 	/obj/item/instrument/whistle/security)
@@ -202,7 +202,7 @@
 
 /obj/item/storage/security_pouch/assistant
 	spawn_contents = list(/obj/item/handcuffs = 2,\
-	/obj/item/device/flash = 2,\
+	/obj/item/device/flash = 1,\
 	/obj/item/instrument/whistle/security,\
 	/obj/item/reagent_containers/food/snacks/donut/custom/frosted)
 
@@ -216,7 +216,7 @@
 	opens_if_worn = TRUE
 	prevent_holding = list(/obj/item/storage)
 	spawn_contents = list(/obj/item/handcuffs/ = 1,
-	/obj/item/handcuffs/guardbot = 2,
+	/obj/item/handcuffs/guardbot = 1,
 	/obj/item/device/flash,
 	/obj/item/instrument/whistle/security)
 
@@ -224,6 +224,32 @@
 	ntso
 		spawn_contents = list(/obj/item/gun/kinetic/clock_188/boomerang/ntso,
 		/obj/item/ammo/bullets/bullet_9mm = 4)
+
+	medic
+		slots = 6
+		name = "tacticool medicine pouch"
+		desc = "A specialized pouch for various high capacity injectors; in reality just a repurposed ammo pouch due to cost cutting initiatives."
+		icon_state = "ammopouch_ntsc_medic"
+
+		spawn_contents = list(/obj/item/reagent_containers/emergency_injector/high_capacity/lifesupport,
+			/obj/item/reagent_containers/emergency_injector/high_capacity/cardiac,
+			/obj/item/reagent_containers/emergency_injector/high_capacity/atropine,
+			/obj/item/reagent_containers/emergency_injector/high_capacity/pentetic,
+			/obj/item/reagent_containers/emergency_injector/high_capacity/filgrastim,
+			/obj/item/reagent_containers/emergency_injector/high_capacity/acetylsalicylic_acid)
+
+/obj/item/storage/breach_pouch
+	name = "mining charge pouch"
+	desc = "A large pouch specially designed to hold all of your NaNoTraSen approved explosives."
+	icon_state = "ammopouch-mining"
+	w_class = W_CLASS_SMALL
+	slots = 5
+	opens_if_worn = TRUE
+	prevent_holding = list(/obj/item/storage)
+	can_hold = list(/obj/item/breaching_charge/mining)
+
+	filled
+		spawn_contents = list(/obj/item/breaching_charge/mining/light = 3)
 
 /obj/item/storage/emp_grenade_pouch
 	name = "EMP grenade pouch"
@@ -363,3 +389,32 @@
 		/obj/item/remote/sawflyremote
 	)
 
+/obj/item/storage/werewolf_hunter_pouch
+	name = "werewolf hunter's pouch"
+	desc = "A pouch for carrying some useful herbal grenades."
+	icon_state = "ammopouch"
+	health = 6
+	w_class = W_CLASS_SMALL
+	slots = 4
+	opens_if_worn = TRUE
+	prevent_holding = list(/obj/item/storage)
+	spawn_contents = list(
+		/obj/item/old_grenade/thing_thrower/aconite = 2,
+		/obj/item/old_grenade/thing_thrower/garlic
+	)
+
+// Pod wars pouches
+/obj/item/storage/pw_medical_pouch
+	name = "injector pouch"
+	icon_state = "ammopouch-medic"
+	health = 6
+	w_class = W_CLASS_TINY
+	slots = 4
+	opens_if_worn = TRUE
+	spawn_contents = list(/obj/item/reagent_containers/emergency_injector/bloodbak,
+	/obj/item/reagent_containers/emergency_injector/qwikheal,
+	/obj/item/reagent_containers/emergency_injector/painstop,
+	/obj/item/reagent_containers/emergency_injector/bringbak)
+	prevent_holding = list(/obj/item/storage)
+
+// End of pod wars pouches

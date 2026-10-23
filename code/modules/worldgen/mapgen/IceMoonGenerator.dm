@@ -108,7 +108,7 @@
 			tmp_flags |= MAPGEN_IGNORE_BUILDABLE
 		selected_biome.generate_turf(gen_turf, tmp_flags)
 
-		src.lag_check()
+		src.lag_check(flags)
 
 
 ///for the mapgen mountains, temp until we get something better
@@ -125,7 +125,7 @@
 	oxygen = 0
 	temperature = 100
 
-	destroy_asteroid(var/dropOre=1)
+	destroy_asteroid(var/dropOre=1, var/mob/user, var/mining_type)
 		if(src.ore || prob(33)) // provide less rock
 			default_ore = /obj/item/raw_material/ice
 		. = ..()

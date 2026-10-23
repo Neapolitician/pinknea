@@ -1123,7 +1123,6 @@
 	icon_state = "xtra_bigstripe-edge"
 	},
 /obj/table/reinforced/auto,
-/obj/table/reinforced/auto,
 /turf/simulated/floor/airless/grime,
 /area/prefab/discount_dans_asteroid)
 "QA" = (
@@ -1277,7 +1276,7 @@
 /turf/simulated/floor/wood,
 /area/prefab/discount_dans_asteroid)
 "Ve" = (
-/turf/simulated/wall/auto/reinforced/supernorn/orange,
+/turf/simulated/wall/auto/reinforced/supernorn/colored/orange,
 /area/prefab/discount_dans_asteroid)
 "Wo" = (
 /obj/decal/cleanable/blood/gibs/body,

@@ -26,7 +26,12 @@
 		if (istype(src.master,/obj/machinery/power/apc))
 			var/obj/machinery/power/apc/APC = src.master
 			if (APC.terminal == src)
+				APC.terminal_repair_status = TERMINAL_REPAIR_STEP_WIRING
 				APC.terminal = null
+		if (istype(src.master, /obj/machinery/power/smes))
+			var/obj/machinery/power/smes/SMES = src.master
+			if (SMES.terminal == src)
+				SMES.terminal = null
 	..()
 
 /obj/machinery/power/terminal/hide(var/i)
@@ -127,6 +132,11 @@ TYPEINFO(/obj/machinery/power/data_terminal)
 			if(!src.powernet || !signal)
 				return
 
+			var/sender = signal.data["sender"]
+			//block any packet asking every device to send a ping back, trivial amplification attack that can seriously lag the server
+			if (sender == "ping")
+				return
+
 			if(source != src.master || !DATA_TERMINAL_IS_VALID_MASTER(src, src.master))
 				return
 
@@ -146,7 +156,7 @@ TYPEINFO(/obj/machinery/power/data_terminal)
 		alpha = invisibility ? 128 : 255
 
 TYPEINFO(/obj/machinery/power/data_terminal/cable_tray)
-	mats = 0 // uh no thanks
+	analyser_flags = ANALYSER_BLACKLIST // uh no thanks
 
 /obj/machinery/power/data_terminal/cable_tray
 	name = "cable tray"

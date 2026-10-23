@@ -6,7 +6,7 @@
 
 import * as keycodes from 'common/keycodes';
 
-import { globalEvents, KeyEvent } from './events';
+import { globalEvents, KeyEvent } from './global-events';
 import { createLogger } from './logging';
 
 const logger = createLogger('hotkeys');
@@ -184,6 +184,9 @@ export const setupHotKeys = () => {
   });
   // Setup event handlers
   globalEvents.on('window-blur', () => {
+    releaseHeldKeys();
+  });
+  globalEvents.on('input-focus', () => {
     releaseHeldKeys();
   });
   globalEvents.on('key', (key: KeyEvent) => {

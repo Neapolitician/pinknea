@@ -1,7 +1,7 @@
 //This file contains stuff that is still *mostly* my code.
 
 /*
-Proc: drawLine
+Proc: drawLineImg
 Arguments:
 	source: The source atom where the beam begins.
 	target: The target atom where the beam ends.
@@ -25,12 +25,12 @@ Arguments:
 	adjustTiles: If 1, will attempt to correct the list of crossed turfs based on the offsets passed into the proc.
 				 If 0, will ignore the offsets and just go from source to target.
 Returns:
-	An instance of /datum/lineResult. See below drawLine.
+	An instance of /datum/lineResult. See below drawLineImg.
 		lineImage contains the finished line image. You will still need to output it for it to be visible. addGlobalImage is an option.
 		By default the image is attached to source. You can change this by setting the image's loc to something else.
 		crossed contains a list of crossed turfs if getCrossed was set to 1.
 */
-/proc/drawLine(var/atom/source, var/atom/target, var/render_source_line = null, var/render_source_cap = null, var/src_off_x=0, var/src_off_y=0, var/trg_off_x=0, var/trg_off_y=0, var/mode = LINEMODE_STRETCH, var/getCrossed = 1, var/adjustTiles=1, var/applyTransform = TRUE)
+/proc/drawLineImg(var/atom/source, var/atom/target, var/render_source_line = null, var/render_source_cap = null, var/src_off_x=0, var/src_off_y=0, var/trg_off_x=0, var/trg_off_y=0, var/mode = LINEMODE_STRETCH, var/getCrossed = 1, var/adjustTiles=1, var/applyTransform = TRUE)
 	if(render_source_line == null) return
 	var/datum/lineResult/result = new()
 
@@ -207,7 +207,7 @@ Returns:
 /proc/testLine()
 	var/atom/source = get_turf(usr)
 	var/atom/target = get_turf(pick(oview(5)))
-	var/datum/lineResult/R = drawLine(source, target, list("elec1","elec2","elec3"), "eleccap")
+	var/datum/lineResult/R = drawLineImg(source, target, list("elec1","elec2","elec3"), "eleccap")
 	var/globalImageKey = "linetest[rand(0,INFINITY)]"
 	R.lineImage.color = "#4b8aff"
 	addGlobalImage(R.lineImage, globalImageKey)
@@ -1332,6 +1332,7 @@ Returns:
 	desc = "An ancient solution to the ancient problem of wanting to stab somebody, but not wanting them to be able to stab you back."
 	force = 10
 	throwforce = 20
+	contraband = 4
 	color = "#ffffff"
 	icon = 'icons/obj/items/weapons.dmi'
 	icon_state = "spear"
@@ -1585,36 +1586,6 @@ Returns:
 				M.set_dir(direction)
 				M.color = color_new
 
-/obj/floorpillstatue
-	name = "Statue of Dr.Floorpills"
-	desc = "A statue of the most radioactive man alive. Technically alive. Sort of."
-	var/broken = 0
-	icon ='icons/obj/objects.dmi'
-	icon_state = "statuefloorpills"
-	density = 1
-	default_material = "slag"
-
-	New()
-		..()
-		AddComponent(/datum/component/radioactive,20,FALSE,FALSE)
-		name = "Statue of Dr.Floorpills"
-
-	attack_hand(mob/user)
-		boutput(user, "[src] feels oddly warm...")
-		return
-
-	attackby(obj/item/W, mob/user)
-		if(prob(8) && (!broken))
-			for(var/i=0, i<5, i++)
-				new/obj/item/material_piece/slag(src.loc)
-
-			src.visible_message(SPAN_ALERT("<B>[src] breaks into pieces!</B>"))
-			icon_state = "statuefloorpills0"
-
-			broken = 1
-
-		return ..()
-
 /proc/mass_proc_arg()
 	var/type = text2path(input(usr,"Type", "", "/obj"))
 	var/procpath = text2path(input(usr,"ProcPath", "", "/proc"))
@@ -1769,7 +1740,7 @@ Returns:
 
 	dropped(mob/user)
 		. = ..()
-		src.icon = initial(icon)
+		src.icon = get_initial_icon(src)
 
 /obj/item/craftedmelee/spear
 	name = "spear"
@@ -2182,11 +2153,6 @@ Returns:
 
 	ex_act()
 		return
-
-/proc/gobuzz()
-	if(buzztile)
-		usr.set_loc(buzztile)
-	return
 
 /obj/item/beamtest
 	desc = "beamtest thingamobob"
@@ -2835,6 +2801,8 @@ Returns:
 
 	New()
 		..()
+		RegisterSignal(src, COMSIG_LASER_CONNECTED, PROC_REF(on_laser_incident))
+		RegisterSignal(src, COMSIG_LASER_DISCONNECTED, PROC_REF(on_laser_exident))
 		light = new /datum/light/point
 		light.set_color(0.3, 0.6, 0.8)
 		light.set_brightness(1)
@@ -2844,23 +2812,23 @@ Returns:
 			if (target_tag)
 				target = locate(target_tag)
 
-	incident(obj/linked_laser/laser)
-		if (src.in_laser) //no infinite loops allowed
-			return FALSE
-		src.in_laser = laser
+	proc/on_laser_incident(datum/source, obj/linked_laser/laser)
 		src.out_laser = laser.copy_laser(get_turf(target), laser.dir)
+		src.out_laser.previous = laser
 		laser.next = src.out_laser
 		src.out_laser.try_propagate()
-		return TRUE
 
-	exident(obj/linked_laser/laser)
+	proc/on_laser_exident(datum/source, obj/linked_laser/laser)
 		qdel(src.out_laser)
 		src.out_laser = null
-		..()
 
 	Bumped(atom/movable/AM)
 		if(target && istype(target))
 			if(ismob(AM))
+				if (ishuman(AM))
+					var/mob/living/carbon/human/H = AM
+					if(H.shoes?.magnetic)
+						return
 				logTheThing(LOG_STATION, AM, "entered [src] at [log_loc(src)] and teleported to [log_loc(target)]")
 			if (istype(AM, /obj/critter/gunbot/drone)) //stop teleporting the damn y-drone!
 				var/obj/critter/gunbot/drone/drone = AM
@@ -3005,7 +2973,7 @@ var/list/lag_list = new/list()
 		active = 1
 		walk_towards(src,L,3)
 		src.invisibility = INVIS_NONE
-		flick("apparition",src)
+		FLICK("apparition",src)
 		sleep(1.5 SECONDS)
 		src.invisibility = INVIS_ALWAYS_ISH
 		src.set_loc(startloc)
@@ -3106,8 +3074,10 @@ var/list/lag_list = new/list()
 	name = "Spawn ID card"
 	desc = "Allows you to spawn an id card with a certain access level."
 	used(atom/user, atom/target)
-		var/obj/item/card/id/blank_deluxe/D = new/obj/item/card/id/blank_deluxe(get_turf(target))
+		var/obj/item/card/id/gold/D = new/obj/item/card/id/gold(get_turf(target))
 		D.access = get_access(input(usr) in get_all_jobs() + "Club member")
+		D.registered = "Member"
+		D.assignment = "Member"
 		return
 
 /datum/engibox_mode/fwall
@@ -3301,7 +3271,7 @@ var/list/lag_list = new/list()
 			return
 		var/dat = "Engie-box modes:<BR><BR>"
 		for(var/datum/engibox_mode/D in modes)
-			dat += "<A href='?src=\ref[src];set_mode=\ref[D]'>[D.name]</A> [active_mode == D ? "<<<" : ""]<BR>"
+			dat += "<A href='byond://?src=\ref[src];set_mode=\ref[D]'>[D.name]</A> [active_mode == D ? "<<<" : ""]<BR>"
 			dat += "[D.desc]<BR><BR>"
 		user.Browse(dat, "window=engibox;can_minimize=0;can_resize=0;size=250x600")
 		onclose(user, "window=engibox")
@@ -3318,8 +3288,10 @@ var/list/lag_list = new/list()
 				active_mode.saved_var = input(usr,"Enter ID","ID","MyId") as text
 				if(!active_mode.saved_var || isnull(active_mode.saved_var)) active_mode = null
 
-			if(istype(active_mode,/datum/engibox_mode/transmute)) //You only have yourself to blame for this. This shitty code is the fault of whoever changed this!!!
-				active_mode:mat_id = input(usr,"Select material","material","gold") in list("gold", "steel", "mauxite", "pharosium","cobryl","bohrum","cerenkite","syreline","glass","molitz","claretine","erebite","plasmastone","plasmaglass","quartz","uqill","telecrystal","miraclium","starstone","flesh","char","koshmarite","viscerite","beeswax","latex","synthrubber","synthblubber","brullbarhide","cotton","fibrilith")
+			// Get a list of every material ID
+			if(istype(active_mode,/datum/engibox_mode/transmute))
+				var/datum/engibox_mode/transmute/transmute_mode = src.active_mode
+				transmute_mode.mat_id = input(usr,"Select material","material","gold") in global.material_cache
 
 			if(istype(active_mode,/datum/engibox_mode/replicate))
 				active_mode:obj_path = null

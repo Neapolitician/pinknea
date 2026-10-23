@@ -11,12 +11,23 @@
 # Aloe
 /code/mob/dead/ @frawhst
 
+# Emily
+/code/modules/ranch/ @UrsulaMejor
+/icons/obj/ranch/ @UrsulaMejor
+/icons/mob/ranch/ @UrsulaMejor
+/icons/misc/ranch/ @UrsulaMejor
+
 # Flourish
 /code/obj/item/toys.dm @flrsh
 /maps/oshan.dmm @flrsh
 
 # Gannets
 /code/datums/gamemodes/nuclear.dm @Gannets
+
+# Jorj
+/assets/maps/allocated/syndicate_hideouts/ @JORJ949
+/assets/maps/random_rooms/probstation/ @JORJ949
+/maps/probstation.dmm @JORJ949
 
 # Kyle
 /code/WorkInProgress/JobXpRewards.dm @Kyle2143
@@ -28,7 +39,7 @@
 /code/modules/robotics/ @mordent-goonstation
 
 # Sord
-/maps/donut2.dmm @Sord213
+/maps/neon.dmm @Sord213
 
 # Sovexe
 /code/modules/antagonists/arcfiend/ @Sovexe
@@ -38,6 +49,9 @@
 
 # Walpvrgis
 /icons/misc/critter.dmi @WALPVRGIS
+
+# Virvatuli
+/sound/ @virvatuli-gh
 
 # ZeWaka
 *.md @ZeWaka

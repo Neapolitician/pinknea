@@ -19,7 +19,7 @@
 
 /mob/verb/suicide()
 
-	if ((!isliving(src) || isdead(src)) && !isAIeye(src) && !istype(src, /mob/zoldorf))
+	if ((!isliving(src) || isdead(src)) && !isAIeye(src))
 		boutput(src, SPAN_ALERT("You're already dead!"))
 		return
 
@@ -55,6 +55,11 @@
 	if (area?.sanctuary)
 		boutput(src, SPAN_ALERT("You can't hurt yourself here."))
 		return
+
+	for (var/datum/ailment_data/parasite/parasite in src.ailments)
+		if (parasite.master?.type == /datum/ailment/parasite/headspider)
+			boutput(src, SPAN_ALERT("You feel a deep alien hunger for survival crush your attempt to escape your fate."))
+			return
 
 	if(ishuman(src))
 		var/mob/living/carbon/human/H = src

@@ -18,6 +18,7 @@
 
 /// Cyalume saber/esword, famed traitor item
 TYPEINFO(/obj/item/sword)
+	analyser_flags = parent_type::analyser_flags | ANALYSER_SYNDIE_ONLY
 	mats = list("metal" = 5,
 				"conductive_high" = 5,
 				"energy_extreme" = 10)
@@ -43,7 +44,6 @@ TYPEINFO(/obj/item/sword)
 	w_class = W_CLASS_SMALL
 	flags = TABLEPASS | NOSHIELD | USEDELAY
 	tool_flags = TOOL_CUTTING
-	is_syndicate = 1
 	contraband = 5
 	desc = "An illegal, recalled Super Protector Friend glow sword. When activated, uses energized cyalume to create an extremely dangerous saber. Can be concealed when deactivated."
 	stamina_damage = 40 // This gets applied by obj/item/attack, regardless of if the saber is active.
@@ -66,6 +66,7 @@ TYPEINFO(/obj/item/sword)
 
 	New()
 		..()
+		src.AddComponent(/datum/component/log_item_pickup, first_time_only=FALSE, authorized_job=null, message_admins_too=FALSE)
 		if(src.bladecolor == "invalid")
 			src.bladecolor = pick(valid_colors)
 		var/r = 0
@@ -213,7 +214,7 @@ TYPEINFO(/obj/item/sword)
 		take_bleeding_damage(user, user, 5)
 		JOB_XP(user, "Clown", 1)
 	src.active = !( src.active )
-	tooltip_rebuild = 1
+	tooltip_rebuild = TRUE
 	if (src.active)
 		src.UpdateIcon()
 		SET_BLOCKS(BLOCK_ALL)
@@ -361,7 +362,7 @@ TYPEINFO(/obj/item/sword)
 		else
 			src.icon_state = "[state_name]1-[src.bladecolor]"
 			src.item_state = "[state_name]1-[src.bladecolor]"
-			flick("sword_extend-[src.bladecolor]", src)
+			FLICK("sword_extend-[src.bladecolor]", src)
 		light_c.update(TRUE)
 	else
 		if(robusted)
@@ -371,7 +372,7 @@ TYPEINFO(/obj/item/sword)
 
 			src.icon_state = "[state_name]0"
 			src.item_state = "[state_name]0"
-			flick("sword_retract-[src.bladecolor]", src)
+			FLICK("sword_retract-[src.bladecolor]", src)
 		light_c.update(FALSE)
 
 /obj/item/sword/red
@@ -416,7 +417,7 @@ TYPEINFO(/obj/item/sword)
 	bladecolor = "Pi"
 
 TYPEINFO(/obj/item/sword/pink/angel)
-	mats = null
+	analyser_flags = ANALYSER_BLACKLIST
 /obj/item/sword/pink/angel
 	name = "The Nyasaber"
 	desc = "A strange colour of saber, for a sith. You sense the dark side of the nya within it..."
@@ -557,7 +558,7 @@ TYPEINFO(/obj/item/sword/pink/angel)
 	if(ismob(A))
 		var/mob/M = A
 		if (ismob(usr))
-			M.lastattacker = usr
+			M.lastattacker = get_weakref(usr)
 			M.lastattackertime = world.time
 		M.changeStatus("knockdown", 6 SECONDS)
 		M.force_laydown_standup()
@@ -603,7 +604,6 @@ TYPEINFO(/obj/item/sword/pink/angel)
 
 /obj/item/dagger/throwing_knife
 	name = "cheap throwing knife"
-	// icon = 'icons/obj/items/weapons.dmi'
 	icon_state = "throwing_knife"
 	inhand_image_icon = 'icons/mob/inhand/hand_weapons.dmi'
 	item_state = "ninjaknife"
@@ -655,6 +655,53 @@ TYPEINFO(/obj/item/sword/pink/angel)
 		usr.set_loc(get_turf(src))
 		usr.put_in_hand(src)
 
+/obj/item/dagger/silver
+	name = "silver dagger"
+	icon_state = "dagger-silver"
+	inhand_image_icon = 'icons/mob/inhand/hand_weapons.dmi'
+	item_state = "dagger-silver"
+	force = 8
+	desc = "A silver dagger made to be used against creatures of the night."
+	HELP_MESSAGE_OVERRIDE({"Throw the dagger at someone to take out a chunk of their stamina."})
+
+	New()
+		..()
+		src.setMaterial(getMaterial("silver"))
+
+	attack(mob/target, mob/user, def_zone, is_special = FALSE, params = null)
+		..()
+		if (iswerewolf(target))
+			target.changeStatus("werewolf_bane", 6 SECONDS)
+
+	throw_impact(atom/A, datum/thrown_thing/thr)
+		if(iscarbon(A))
+			var/mob/living/carbon/C = A
+			C.do_disorient(stamina_damage = 40, knockdown = 0, stunned = 0, disorient = 20, remove_stamina_below_zero = 1)
+			C.emote("twitch_v")
+			A:lastattacker = usr
+			A:lastattackertime = world.time
+			random_brute_damage(C, throwforce, 1)
+
+			take_bleeding_damage(A, null, 5, DAMAGE_CUT)
+			playsound(src, 'sound/impact_sounds/Flesh_Stab_3.ogg', 40, TRUE)
+		if(iswerewolf(A))
+			var/mob/living/carbon/human/H = A
+			H.changeStatus("knockdown", 4 SECONDS)
+			H.force_laydown_standup()
+			H.changeStatus("werewolf_bane", 15 SECONDS)
+
+
+	attack_hand(var/mob/user)
+		if(iswerewolf(user))
+			var/mob/living/carbon/human/H = user
+			H.emote("scream")
+			H.changeStatus("knockdown", 1 SECONDS)
+			H.force_laydown_standup()
+			H.visible_message(SPAN_ALERT("[H] is burned by the silver!"))
+			return
+
+		return ..(user)
+
 // Revolutionary sign.
 /obj/item/revolutionary_sign
 	name = "revolutionary sign"
@@ -705,7 +752,7 @@ TYPEINFO(/obj/item/sword/pink/angel)
 
 /obj/item/implant/projectile/shuriken
 	name = "shuriken"
-	desc = "A cheap replica of an ancient japanese throwing star."
+	desc = "A cheap replica of an ancient Japanese throwing star."
 	object_flags = NO_GHOSTCRITTER
 	w_class = W_CLASS_TINY
 	icon = 'icons/obj/items/weapons.dmi'
@@ -820,7 +867,7 @@ TYPEINFO(/obj/item/sword/pink/angel)
 	icon = 'icons/obj/kitchen.dmi'
 	icon_state = "knife_b"
 	item_state = "knife_b"
-	force = 5
+	force = 25
 	throwforce = 15
 	throw_speed = 4
 	throw_range = 8
@@ -856,8 +903,8 @@ TYPEINFO(/obj/item/sword/pink/angel)
 	else
 		..()
 
-/obj/item/knife/butcher/attack(target, mob/user)
-	if (!istype(src,/obj/item/knife/butcher/hunterspear) && ishuman(target) && ishuman(user))
+/obj/item/knife/butcher/attack(target, mob/user, def_zone, is_special = FALSE, params = null)
+	if (!istype(src,/obj/item/knife/butcher/hunterspear) && ishuman(target) && ishuman(user) && !is_special)
 		if (scalpel_surgery(target,user))
 			return
 
@@ -867,7 +914,6 @@ TYPEINFO(/obj/item/sword/pink/angel)
 		if (check_target_immunity(target=C, ignore_everything_but_nodamage=FALSE, source=user))
 			return ..()
 		if (!isdead(C))
-			random_brute_damage(C, 20,1)//no more AP butcher's knife, jeez
 			take_bleeding_damage(C, user, 10, DAMAGE_STAB)
 		else
 			if (src.makemeat)
@@ -903,7 +949,7 @@ TYPEINFO(/obj/item/sword/pink/angel)
 	icon_state = "hunter_spear"
 	inhand_image_icon = 'icons/mob/inhand/hand_weapons.dmi'
 	item_state = "hunter_spear"
-	force = 8
+	force = 28
 	throwforce = 35
 	throw_speed = 6
 	throw_range = 10
@@ -920,7 +966,7 @@ TYPEINFO(/obj/item/sword/pink/angel)
 			src.AddComponent(/datum/component/send_to_target_mob, src)
 			src.hunter_key = M.mind.key
 			START_TRACKING_CAT(TR_CAT_HUNTER_GEAR)
-			flick("[src.icon_state]-tele", src)
+			FLICK("[src.icon_state]-tele", src)
 
 	disposing()
 		. = ..()
@@ -1046,7 +1092,7 @@ TYPEINFO(/obj/item/sword/pink/angel)
 			stamina_damage = 25
 			stamina_cost = 15
 			stamina_crit_chance = 5
-		tooltip_rebuild = 1
+		tooltip_rebuild = TRUE
 		return
 
 	attack_self(mob/user as mob)
@@ -1079,6 +1125,7 @@ TYPEINFO(/obj/item/sword/pink/angel)
 ///////////////////////////////// Baseball Bat ////////////////////////////////////////////////////////////
 
 TYPEINFO(/obj/item/bat)
+	analyser_flags = parent_type::analyser_flags | ANALYSER_OTHER
 	mats = list("wood" = 8)
 /obj/item/bat
 	name = "Baseball Bat"
@@ -1087,6 +1134,7 @@ TYPEINFO(/obj/item/bat)
 	inhand_image_icon = 'icons/mob/inhand/hand_weapons.dmi'
 	icon_state = "baseballbat"
 	item_state = "baseballbat"
+	default_material = "wood"
 	hitsound = 'sound/impact_sounds/bat_wood.ogg'
 	hit_type = DAMAGE_BLUNT
 	force = 12
@@ -1154,6 +1202,8 @@ TYPEINFO(/obj/item/bat)
 
 /////////////////////////////////////////////////// Swords ////////////////////////////////////////////
 //You probably want to spawn the sheath in instead of this.
+TYPEINFO(/obj/item/swords)
+	analyser_flags = parent_type::analyser_flags | ANALYSER_SYNDIE_ONLY
 /obj/item/swords
 	name = "youshouldntseeme sword"
 	icon = 'icons/obj/items/weapons.dmi'
@@ -1169,7 +1219,6 @@ TYPEINFO(/obj/item/bat)
 	contraband = 4
 	attack_verbs = "slashes"
 	hitsound = 'sound/impact_sounds/Blade_Small_Bloody.ogg'
-	is_syndicate = TRUE
 	leaves_slash_wound = TRUE
 	var/delimb_prob = 1
 	var/midair_fruit_slice = FALSE //! if this is TRUE, blocking with this weapon can slice thrown food items midair
@@ -1178,6 +1227,7 @@ TYPEINFO(/obj/item/bat)
 
 /obj/item/swords/New()
 	src.AddComponent(/datum/component/bloodflick)
+	src.AddComponent(/datum/component/log_item_pickup, first_time_only=FALSE, authorized_job=null, message_admins_too=FALSE)
 	..()
 
 /obj/item/swords/proc/handle_parry(mob/target, mob/user)
@@ -1276,6 +1326,7 @@ TYPEINFO(/obj/item/bat)
 
 //PS the description can be shortened if you find it annoying and you are a jerk.
 TYPEINFO(/obj/item/swords/katana)
+	analyser_flags = parent_type::analyser_flags | ANALYSER_OTHER
 	mats = list("metal_superdense" = 20,
 				"fabric" = 5)
 /obj/item/swords/katana
@@ -1299,10 +1350,12 @@ TYPEINFO(/obj/item/swords/katana)
 
 	crafted
 		name = "handcrafted katana"
-		delimb_prob = 2
+		delimb_prob = 20
 
 		force = 12
 		contraband = 5
+		HELP_MESSAGE_OVERRIDE({"Hit someone while aiming at a specific limb for a chance to slice off the targeted limb. If both arms and legs are sliced off, you can decapitate your target by aiming for the head.\n
+								While on any intent other than <span class='help'>help</span>, click a tile away from you to quickly dash forward to it's location, slicing those in the way."})
 
 	New()
 		..()
@@ -1365,7 +1418,18 @@ TYPEINFO(/obj/item/swords/katana)
 		..()
 		src.setItemSpecial(/datum/item_special/katana_dash/reverse)
 
+/obj/item/swords/katana/thundering
+	name = "thundering katana"
+	icon_state = "katana_thundering"
+	rarity = ITEM_RARITY_LEGENDARY
+	hit_type = DAMAGE_BURN
+
+	New()
+		..()
+		src.setItemSpecial(/datum/item_special/katana_dash/thundering)
+
 TYPEINFO(/obj/item/swords/captain)
+	analyser_flags = parent_type::analyser_flags | ANALYSER_OTHER
 	mats = list("metal_dense" = 15)
 /obj/item/swords/captain
 	icon_state = "cap_sword"
@@ -1397,6 +1461,17 @@ TYPEINFO(/obj/item/swords/captain)
 	desc = "A sharp sabre for the most trusted and competent syndicate operatives. Commissioned from Iron Belle Bladeworks."
 	force = 20
 	delimb_prob = 20
+	contraband = 4
+
+	New()
+		..()
+		src.setItemSpecial(/datum/item_special/rangestab)
+
+/obj/item/swords/ntboss
+	icon_state = "ntboss_sword"
+	name = "NanoTrasen Commander's Sabre"
+	desc = "A sharp sabre for the most trusted and competent NanoTrasen Commanders. The blue paint is peeling a bit..."
+	force = 20
 	contraband = 4
 
 	New()
@@ -1438,6 +1513,7 @@ TYPEINFO(/obj/item/swords/captain)
 	New()
 		..()
 		src.setItemSpecial(/datum/item_special/rangestab)
+		src.RemoveComponentsOfType(/datum/component/log_item_pickup) //Its a silly sword that does minimal damage, no need.
 
 	attack(mob/target, mob/user, def_zone, is_special = FALSE, params = null)
 		if(ismob(target))
@@ -1458,6 +1534,8 @@ TYPEINFO(/obj/item/swords/captain)
 				user.death()
 
 
+TYPEINFO(/obj/item/swords_sheaths)
+	analyser_flags = parent_type::analyser_flags | ANALYSER_SYNDIE_ONLY
 /obj/item/swords_sheaths //blegh, keeping naming consistent
 	name = "youshouldntseemieum sheath"
 	icon = 'icons/obj/items/weapons.dmi'
@@ -1477,7 +1555,6 @@ TYPEINFO(/obj/item/swords/captain)
 	var/ih_sheathed_state = "sheathedhand"
 	var/ih_sheath_state = "sheathhand"
 	var/sword_path = /obj/item/swords
-	is_syndicate = TRUE
 
 	New()
 		..()
@@ -1485,6 +1562,7 @@ TYPEINFO(/obj/item/swords/captain)
 		sword_inside = K
 		K.set_loc(src)
 		BLOCK_SETUP(BLOCK_ROD)
+		src.AddComponent(/datum/component/log_item_pickup, first_time_only=FALSE, authorized_job=null, message_admins_too=FALSE)
 
 	attack_hand(mob/living/carbon/human/user)
 		if(src.sword_inside && (user.r_hand == src || user.l_hand == src || user.belt == src))
@@ -1622,6 +1700,18 @@ TYPEINFO(/obj/item/swords/captain)
 	ih_sheath_state = "scabbard-syndie0"
 	sword_path = /obj/item/swords/nukeop
 
+/obj/item/swords_sheaths/ntboss
+	name = "Nanotrasen Commander's Scabbard"
+	desc = "A nifty container for a mighty sword. Given to Nanotrasen's most trusted commanders. The blue paint is peeling a bit..."
+	icon_state = "ntboss_sword_scabbard"
+	item_state = "scabbard-ntboss1"
+
+	sheathed_state = "ntboss_sword_scabbard"
+	sheath_state = "ntboss_scabbard"
+	ih_sheathed_state = "scabbard-ntboss1"
+	ih_sheath_state = "scabbard-ntboss0"
+	sword_path = /obj/item/swords/ntboss
+
 /obj/item/swords_sheaths/pirate
 	name = "Pirate's Scabbard"
 	desc = "A nifty container for a ruthless sword. Given to the most feared space pirates, or stolen from the previous most feared space pirate. The scabbard bears the insignia 'I.B.B'."
@@ -1645,6 +1735,10 @@ TYPEINFO(/obj/item/swords/captain)
 	ih_sheathed_state = "scabbard-clown1"
 	ih_sheath_state = "scabbard-clown0"
 	sword_path = /obj/item/swords/clown
+
+	New()
+		. = ..()
+		src.RemoveComponentsOfType(/datum/component/log_item_pickup)
 
 /*
  *							--- Non-electronic Swords ---
@@ -1747,7 +1841,7 @@ obj/item/swords/fragile_sword
 
 obj/item/whetstone
 	name = "whetstone"
-	desc = "A stone that can sharpen a blade and restore it to it's former glory."
+	desc = "A stone that can sharpen a blade and restore it to its former glory."
 	icon = 'icons/obj/dojo.dmi'
 	icon_state = "whetstone"
 
@@ -1919,6 +2013,22 @@ obj/item/whetstone
 		BLOCK_SETUP(BLOCK_ROD)
 		src.setItemSpecial(/datum/item_special/heavy_swing)
 
+//A slow but powerful hammer introduced in manta
+/obj/item/sledgehammer
+	name = "sledgehammer"
+	desc = "A heavy hammer that takes great deal of strenght to wield."
+	icon_state = "sledgehammer"
+	item_state = "sledgehammer"
+	icon = 'icons/obj/items/weapons.dmi'
+	inhand_image_icon = 'icons/mob/inhand/hand_weapons.dmi'
+	hitsound = 'sound/impact_sounds/Flesh_Break_1.ogg'
+	two_handed = TRUE
+	click_delay = 30
+	force = 50
+
+	New()
+		..()
+		BLOCK_SETUP(BLOCK_ROD)
 
 //Machete for The Slasher
 /obj/item/slasher_machete
@@ -1981,7 +2091,7 @@ obj/item/whetstone
 		if(iscarbon(A))
 			var/mob/living/carbon/C = A
 			if (ismob(usr))
-				C.lastattacker = usr
+				C.lastattacker = get_weakref(usr)
 				C.lastattackertime = world.time
 			C.changeStatus("knockdown", 3 SECONDS)
 			C.force_laydown_standup()
@@ -2188,28 +2298,3 @@ obj/item/whetstone
 			boutput(user, SPAN_NOTICE("You adjust your grip on [src], readying it to break stuff."))
 			src.setItemSpecial(/datum/item_special/simple)
 			hit_type = DAMAGE_CUT
-
-/obj/item/swords/sord
-	name = "gross sord"
-	desc = "oh no"
-	icon = 'icons/obj/items/weapons.dmi'
-	icon_state = "longsword"
-	inhand_image_icon = 'icons/mob/inhand/hand_weapons.dmi'
-	color = "#4a996c"
-	hit_type = DAMAGE_CUT
-	flags = TABLEPASS | NOSHIELD | USEDELAY
-	force = 10
-	throwforce = 5
-	throw_speed = 1
-	throw_range = 5
-	is_syndicate = TRUE
-	contraband = 10 // absolutely illegal
-	w_class = W_CLASS_NORMAL
-	hitsound = 'sound/voice/farts/fart7.ogg'
-	tool_flags = TOOL_CUTTING
-	attack_verbs = "slashes"
-
-	New()
-		..()
-		src.setItemSpecial(/datum/item_special/rangestab)
-

@@ -59,7 +59,7 @@ change the direction of created objects.<br>
 					animate(pad, alpha = 255, transform = mtx.Reset(), time = 5, easing=SINE_EASING)
 					SPAWN(0.7 SECONDS)
 						swirl.loc = T
-						flick("portswirl", swirl)
+						FLICK("portswirl", swirl)
 
 						var/atom/A = 0
 						if(ispath(objpath, /turf))
@@ -68,7 +68,7 @@ change the direction of created objects.<br>
 							A = new objpath(T)
 
 
-						if (isobj(A) || ismob(A) || isturf(A))
+						if ((isobj(A) || ismob(A) || isturf(A)) && src.holder.dir)
 							A.set_dir(holder.dir)
 							A.onVarChanged("dir", SOUTH, A.dir)
 						sleep(0.5 SECONDS)
@@ -87,7 +87,7 @@ change the direction of created objects.<br>
 					else
 						A = new objpath(T)
 
-					if (isobj(A) || ismob(A) || isturf(A))
+					if ((isobj(A) || ismob(A) || isturf(A)) && src.holder.dir)
 						A.set_dir(holder.dir)
 						A.onVarChanged("dir", SOUTH, A.dir)
 						blink(T)
@@ -195,7 +195,7 @@ change the direction of created objects.<br>
 					else
 						A = new objpath(T)
 
-					if (isobj(A) || ismob(A) || isturf(A))
+					if ((isobj(A) || ismob(A) || isturf(A)) && src.holder.dir)
 						A.set_dir(holder.dir)
 						A.onVarChanged("dir", SOUTH, A.dir)
 

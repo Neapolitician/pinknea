@@ -450,6 +450,7 @@
 				var/obj/item/implant/projectile/body_visible/arrow/A = new
 				A.material = fusedmaterial
 				A.setMaterial(fusedmaterial, appearance = 0, setname = 0)
+				src.forensic_holder.copy_to(A.forensic_holder)
 				A.arrow = src
 				A.name = name
 				set_loc(A)
@@ -533,7 +534,7 @@
 				arrow.clone(src)
 				arrow.change_stack_amount(-1)
 		else
-			user.u_equip(arrow)
+			user?.u_equip(arrow)
 			arrow.set_loc(src)
 		src.updateAppearance()
 
@@ -600,6 +601,20 @@
 		. = ..()
 		src.inventory_counter.show_count()
 
+/obj/item/quiver/leather
+	New()
+		..()
+		src.setMaterial(getMaterial("leather"))
+
+/obj/item/quiver/leather/stocked
+	New()
+		..()
+		var/obj/item/arrow/arrows = new()
+		arrows.amount = 20
+		arrows.setHeadMaterial(getMaterial("silver"))
+		arrows.setShaftMaterial(getMaterial("wood"))
+		src.loadArrow(arrows)
+
 /datum/projectile/arrow
 	name = "arrow"
 	damage = 10
@@ -635,7 +650,7 @@
 	spread_angle = 40
 	force = 5
 	can_dual_wield = 0
-	contraband = 0
+	contraband = 3
 	move_triggered = 1
 	var/spread_base = 40
 	var/max_draw = 3
@@ -722,8 +737,8 @@
 		src.UpdateIcon(0)
 
 	attack(var/mob/target, var/mob/user)
-		user.lastattacked = target
-		target.lastattacker = user
+		user.lastattacked = get_weakref(target)
+		target.lastattacker = get_weakref(user)
 		target.lastattackertime = world.time
 
 
@@ -774,7 +789,7 @@
 		current_projectile.name = loaded.name
 		loaded.set_loc(A)
 		current_projectile.implanted = A
-		current_projectile.material = loaded.head_material
+		current_projectile.coating = loaded.head_material
 		var/default_damage = 7
 		if(loaded.head_material)
 			if(loaded.head_material.hasProperty("hard"))
@@ -837,3 +852,21 @@
 
 		src.loadArrow(I, user)
 
+// not obtainable through normal means
+/obj/item/gun/bow/crossbow
+	name = "crossbow"
+	desc = "Though old in make, it's remarkably well cared for."
+	icon = 'icons/obj/items/guns/energy.dmi'
+	icon_state = "crossbow"
+	inhand_image_icon = 'icons/mob/inhand/hand_guns.dmi'
+	item_state = "crossbow"
+	force = MELEE_DMG_PISTOL
+	can_dual_wield = TRUE // :getin:
+
+/obj/item/gun/bow/crossbow/update_icon(draw_fraction)
+	// do not call parent
+
+/obj/item/gun/bow/crossbow/wooden
+/obj/item/gun/bow/crossbow/wooden/New()
+	. = ..()
+	src.setMaterial(getMaterial("wood"))

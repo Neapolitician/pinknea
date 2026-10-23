@@ -65,9 +65,9 @@ TYPEINFO(/obj/item/device/transfer_valve)
 			boutput(user, SPAN_ALERT("You think working with explosives would bring a lot of much heat onto your gang to mess with this. But you do it anyway."))
 		if(istype(item, /obj/item/tank) || istype(item, /obj/item/clothing/head/butt))
 			src.attach_tank(user)
-		else if(istype(item, /obj/item/device/radio/signaler) || istype(item, /obj/item/device/timer) || istype(item, /obj/item/device/infra) || istype(item, /obj/item/device/prox_sensor))
+		else if(istype(item, /obj/item/device/radio/signaler) || istype(item, /obj/item/device/timer) || istype(item, /obj/item/device/prox_sensor))
 			if(attached_device)
-				boutput(user, SPAN_ALERT("There is already an device attached to the valve, remove it first!"))
+				boutput(user, SPAN_ALERT("There is already a device attached to the valve, remove it first!"))
 				return
 
 			attached_device = item
@@ -96,11 +96,9 @@ TYPEINFO(/obj/item/device/transfer_valve)
 				return
 
 			var/obj/item/cable_coil/coil = item
-			if (coil.amount < 2)
+			if(!coil.use(2))
 				boutput(user, SPAN_ALERT("You do not have enough cable to produce two straps! (2 units required)"))
 				return
-			coil.use(2)
-
 			c_flags |= ONBACK
 			boutput(user, SPAN_NOTICE("You attach two loops of [item] to the transfer valve!"))
 			UpdateIcon()
@@ -118,34 +116,44 @@ TYPEINFO(/obj/item/device/transfer_valve)
 
 		return
 
-	/// Attach the tank the mob is currently holding
+	/**
+	Attach the tank (or butt) the mob is currently holding to the transfer valve.
+
+	* @param `mob/user` The mob holding the tank to attach.
+
+	* @param `tank_preference` The tank slot to attach the tank to. If null, the tank will be attached to the first available slot.
+	**/
 	proc/attach_tank(mob/user, tank_preference=null)
 		if (!user) return
 		var/obj/item/I = user.equipped()
-		if (!istype(I, /obj/item/tank) || istype(I, /obj/item/clothing/head/butt)) return
-		var/obj/item/tank/myTank = I
-		if (!myTank.compatible_with_TTV) return
+		if (istype(I, /obj/item/tank))
+			var/obj/item/tank/myTank = I
+			if (!myTank.compatible_with_TTV) return
+		else if (istype(I, /obj/item/clothing/head/butt))
+			; // butts allowed without additional checks
+		else
+			return
 		// Handle UI tank attachment
 		if (tank_preference == 1)
 			// This check should always pass
 			if (!src.tank_one)
-				src.tank_one = myTank
+				src.tank_one = I
 		else if (tank_preference == 2)
 			// As should this one
 			if (!src.tank_two)
-				src.tank_two = myTank
+				src.tank_two = I
 		// Handle attackby tank attachment (wherever fits)
 		else if (!tank_preference && !src.tank_one)
-			src.tank_one = myTank
+			src.tank_one = I
 		else if (!tank_preference && !src.tank_two)
-			src.tank_two = myTank
+			src.tank_two = I
 		else
 			// it did not fit, clearly. dummy.
-			boutput(user, SPAN_NOTICE("\the [myTank] cannot fit on the [src]!"))
+			boutput(user, SPAN_NOTICE("\the [I] cannot fit on the [src]!"))
 			return
 		user.drop_item()
-		myTank.set_loc(src)
-		boutput(user, SPAN_NOTICE("You attach \the [myTank] to the transfer valve"))
+		I.set_loc(src)
+		boutput(user, SPAN_NOTICE("You attach \the [I] to the transfer valve"))
 		if(src.tank_one && src.tank_two)
 			var/turf/T = get_turf(src)
 			var/butt = istype(tank_one, /obj/item/clothing/head/butt) || istype(tank_two, /obj/item/clothing/head/butt)
@@ -185,7 +193,7 @@ TYPEINFO(/obj/item/device/transfer_valve)
 
 	ui_act(action, params)
 		..()
-		if (isghostdrone(usr) || usr.stat || usr.restrained())
+		if (isghostdrone(usr) || !can_act(usr))
 			return
 		switch(action)
 			if ("add_item")
@@ -203,7 +211,7 @@ TYPEINFO(/obj/item/device/transfer_valve)
 				logTheThing(LOG_BOMBING, usr, "[openorclose] the valve on a TTV tank transfer valve at [log_loc(bombturf)].")
 				if (src.tank_one && src.tank_two)
 					message_admins("[key_name(usr)] [openorclose] the valve on a TTV tank transfer valve at [log_loc(bombturf)].")
-					message_ghosts("<b>A tank transfer valve</b> has been [openorclose] at [log_loc(bombturf, ghostjump=TRUE)].")
+					GHOST.MESSAGE.send("[GHOST.MESSAGE.format_atom(src)] has been [openorclose] at [GHOST.MESSAGE.format_loc(src)].")
 				toggle_valve()
 			if ("remove_device")
 				src.attached_device.set_loc(get_turf(src))
@@ -215,10 +223,16 @@ TYPEINFO(/obj/item/device/transfer_valve)
 		src.AttackSelf(usr)
 		src.add_fingerprint(usr)
 
-	proc/remove_tank(var/T)
-		if (!istype(T, /obj/item/tank)) return
-		var/obj/item/tank/removed = T
-		boutput(usr, SPAN_NOTICE("You remove the [removed] from [src]."))
+	/**
+	Remove a tank (or butt) from the transfer valve.
+
+	 * @param `tank_or_butt` The tank or butt to remove.
+
+	**/
+	proc/remove_tank(tank_or_butt)
+		var/obj/item/removed = tank_or_butt
+		if (!istype(removed)) return // huh, must have been the wind
+		boutput(usr, SPAN_NOTICE("You remove \the [removed] from [src]."))
 		removed.set_loc(get_turf(src))
 		removed = null
 		UpdateIcon()
@@ -340,8 +354,8 @@ TYPEINFO(/obj/item/device/transfer_valve)
 			else
 				playsound(src, 'sound/effects/valve_creak.ogg', 50, TRUE, pitch=-1)
 			if(valve_open && force_dud)
-				message_admins("A bomb valve would have opened at [log_loc(src)] but was forced to dud! Last touched by: [key_name(src.fingerprintslast)]")
-				logTheThing(LOG_BOMBING, null, "A bomb valve would have opened at [log_loc(src)] but was forced to dud! Last touched by: [src.fingerprintslast ? "[src.fingerprintslast]" : "*null*"]")
+				message_admins("A bomb valve would have opened at [log_loc(src)] but was forced to dud! Last touched by: [key_name(src.get_last_ckey())]")
+				logTheThing(LOG_BOMBING, null, "A bomb valve would have opened at [log_loc(src)] but was forced to dud! Last touched by: [replace_if_false(src.get_last_ckey(), "None")]")
 				return
 
 			if(valve_open && (istype(tank_one, /obj/item/clothing/head/butt) || istype(tank_two, /obj/item/clothing/head/butt))) //lol
@@ -396,8 +410,9 @@ TYPEINFO(/obj/item/device/transfer_valve)
 				var/turf/bombturf = get_turf(src)
 				var/area/A = get_area(bombturf)
 				if(!A.dont_log_combat)
-					logTheThing(LOG_BOMBING, null, "TTV tank transfer valve bomb opened in [log_loc(bombturf)]. Last touched by [src.fingerprintslast]")
-					message_admins("TTV tank transfer valve bomb valve opened in [log_loc(bombturf)]. Last touched by [src.fingerprintslast]")
+					var/last_ckey = src.get_last_ckey()
+					logTheThing(LOG_BOMBING, null, "TTV tank transfer valve bomb opened in [log_loc(bombturf)]. Last touched by [replace_if_false(last_ckey, "None")]")
+					message_admins("TTV tank transfer valve bomb valve opened in [log_loc(bombturf)]. Last touched by [replace_if_false(last_ckey, "None")]")
 
 				var/datum/gas_mixture/temp
 

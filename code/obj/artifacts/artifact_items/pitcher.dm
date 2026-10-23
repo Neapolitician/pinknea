@@ -7,7 +7,7 @@
 	can_recycle = 0
 
 	New(var/loc, var/forceartiorigin)
-		..()
+		..(loc)
 		var/datum/artifact/pitcher/AS = new /datum/artifact/pitcher(src)
 		if (forceartiorigin)
 			AS.validtypes = list("[forceartiorigin]")
@@ -142,11 +142,6 @@
 	attackby(obj/item/W, mob/user)
 		if (src.Artifact_attackby(W,user))
 			..()
-
-	attack(mob/target, mob/user, def_zone, is_special = FALSE, params = null)
-		. = ..()
-		if(.) // successfully made person drink
-			src.ArtifactFaultUsed(target)
 
 	examine()
 		return list(desc)

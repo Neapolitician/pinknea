@@ -15,7 +15,7 @@ ABSTRACT_TYPE(/datum/geneticsrecipe)
 
 /datum/geneticsrecipe/xray // Discovered
 	required_effects = list("eyebeams","blind")
-	result = /datum/bioEffect/xray
+	result = /datum/bioEffect/power/xray
 
 /datum/geneticsrecipe/regenerator // Discovered
 	required_effects = list("adrenaline","healing_touch")
@@ -40,6 +40,10 @@ ABSTRACT_TYPE(/datum/geneticsrecipe)
 /datum/geneticsrecipe/rad_resist // Discovered
 	required_effects = list("radioactive","glowy")
 	result = /datum/bioEffect/rad_resist
+
+/datum/geneticsrecipe/elec_resist
+	required_effects = list("colorshift","glowy")
+	result = /datum/bioEffect/elecres
 
 /datum/geneticsrecipe/alch_resist
 	required_effects = list("drunk","detox")

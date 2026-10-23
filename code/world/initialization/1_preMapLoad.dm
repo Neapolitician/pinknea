@@ -5,6 +5,7 @@
  * YOU WILL BE SENT TO THE CRUSHER IF YOU TOUCH THIS UNNECESSAIRLY
  */
 /world/proc/Genesis()
+	global.runtimeDetails = list()
 #ifdef LIVE_SERVER
 	world.log = file("data/errors.log")
 #endif
@@ -23,9 +24,8 @@
 		fdel(TRACY_ENABLE_PATH)
 #endif
 	if (should_init_tracy)
+		logTheThing(LOG_DEBUG, null, "Tracy enabled: [global.tracy_init_reason]")
 		prof_init()
-
-	enable_auxtools_debugger()
 
 #if defined(SERVER_SIDE_PROFILING) && (defined(SERVER_SIDE_PROFILING_FULL_ROUND) || defined(SERVER_SIDE_PROFILING_PREGAME))
 #warn Profiler enabled at start of init
@@ -55,6 +55,9 @@
 	world.log << "========================================"
 	world.log << ""
 #endif
+	enable_auxtools_debugger()
+
+	global.initialise_namespaces()
 
 	Z_LOG_DEBUG("Preload", "  radio")
 	radio_controller = new /datum/controller/radio()
@@ -62,6 +65,12 @@
 	Z_LOG_DEBUG("Preload", "Loading config...")
 	config = new /datum/configuration()
 	config.load("config/config.txt")
+
+#ifdef RP_MODE
+	config.load("config/gamemodes_rp.txt")
+#else
+	config.load("config/gamemodes.txt")
+#endif
 
 	if (config.server_specific_configs && world.port > 0)
 		var/specific_config = "config/config-[world.port].txt"
@@ -85,11 +94,14 @@
 	// apply some settings from config..
 	abandon_allowed = config.respawn
 	cdn = config.cdn
+	cdnManifest = loadCdnManifest()
 	disableResourceCache = config.disableResourceCache
-	chui = new()
 	if (config.env == "dev") //WIRE TODO: Only do this (fallback to local files) if the coder testing has no internet
 		Z_LOG_DEBUG("Preload", "Loading local browserassets...")
-		recursiveFileLoader("browserassets/")
+		loadAllLocalResources("browserassets/src/")
+		#ifdef SECRETS_ENABLED
+		loadAllLocalResources("+secret/browserassets/src/")
+		#endif
 
 	Z_LOG_DEBUG("Preload", "Z-level datums...")
 	init_zlevel_datums()
@@ -118,9 +130,6 @@
 
 	Z_LOG_DEBUG("Preload", "Generating access name lookup") // ^^
 	generate_access_name_lookup()
-
-	// no log because this is functionally instant
-	global_signal_holder = new
 
 	Z_LOG_DEBUG("Preload", "Loading saved gamemode...")
 	world.load_mode()
@@ -156,14 +165,14 @@
 	actions = new /datum/action_controller()
 	Z_LOG_DEBUG("Preload", "  explosions")
 	explosions = new /datum/explosion_controller()
-	Z_LOG_DEBUG("Preload", "  ghost_notifier")
-	ghost_notifier = new /datum/ghost_notification_controller()
 	Z_LOG_DEBUG("Preload", "  respawn_controller")
 	respawn_controller = new /datum/respawn_controls()
 	Z_LOG_DEBUG("Preload", " cargo_pad_manager")
 	cargo_pad_manager = new /datum/cargo_pad_manager()
 	Z_LOG_DEBUG("Preload", " camera_coverage_controller")
 	camera_coverage_controller = new /datum/controller/camera_coverage()
+	Z_LOG_DEBUG("Preload", " instrumnt_sound_bank")
+	instrument_sound_bank = new()
 
 	Z_LOG_DEBUG("Preload", "hydro_controls set_up")
 	hydro_controls.set_up()
@@ -256,6 +265,8 @@
 		if(initial(mat.cached))
 			var/datum/material/M = new mat()
 			material_cache[M.getID()] = M.getImmutable()
+
+	sortList(global.material_cache, /proc/cmp_text_asc)
 
 /proc/buildManufacturingRequirementCache()
 	requirement_cache = list()

@@ -12,11 +12,14 @@
 	heat_capacity = 225000
 	default_material = "steel"
 
-	turf_flags = IS_TYPE_SIMULATED | MOB_SLIP | MOB_STEP
+	turf_flags = MOB_SLIP | MOB_STEP
 
 	can_burn = TRUE
 	can_break = TRUE
-	var/has_material = TRUE
+	provides_grip = FALSE
+	/// if this floor can be pried up
+	var/pryable = TRUE
+	var/datum/material/plating_material = null //! Material of the floor when the floor tile is removed
 
 	/// Set to instantiated material datum ([getMaterial()]) for custom material floors
 	var/reinforced = FALSE
@@ -31,6 +34,7 @@
 
 	New()
 		..()
+		src.plating_material = src.material
 		roundstart_icon_state = icon_state
 		roundstart_dir = dir
 		#ifdef XMAS
@@ -178,6 +182,9 @@
 	step_priority = STEP_PRIORITY_MED
 
 /turf/simulated/floor/plating/random
+#ifdef IN_MAP_EDITOR
+	icon_state = "plating_random"
+#endif
 	New()
 		..()
 		if (prob(20))
@@ -350,6 +357,83 @@
 
 /////////////////////////////////////////
 
+/turf/simulated/floor/color_coded_hall
+	icon_state = "whitehall" //Default for mapping purposes
+	var/is_corner = FALSE
+	///Associated list of icon states into color name
+	var/static/list/turf_edge_options = list("blue" = "Blue",
+											"arrival" = "Blue and White",
+											"escape" = "Red and White",
+											"blugreen" = "Blue and Green",
+											"dblue" = "Dark Blue",
+											"dpurple" = "Dark Purple",
+											"green" = "Green",
+											"orange" = "Orange",
+											"caution" = "Yellow and Black",
+											"purple" = "Purple",
+											"red" = "Red",
+											"yellow" = "Yellow",
+											"whitehall" = "White")
+	///Floor icons which don't have the usual [color]corner name
+	var/static/list/corner_icon_overrides = list("whitehall" = "whitecorner")
+	///These are super evil and have their outer corners in the corner sprite unlike the rest
+	var/static/list/inverted_corners = list("dblue", "dpurple")
+	///Associated list of area name = color
+	var/static/list/hallway_to_color = list()
+
+	New()
+		. = ..()
+		var/area/room = get_area(src)
+		if(!(room.name in src.hallway_to_color))
+			var/chosen_colour = pick(src.turf_edge_options)
+			//Probstation halls get their name from their color instead of their compass directions
+#ifdef MAP_OVERRIDE_PROBSTATION
+			if(istype(room, /area/station/hallway) && room.name == initial(room.name))
+				room.name = "[src.turf_edge_options[chosen_colour]] Hallway"
+#endif
+			src.turf_edge_options -= chosen_colour
+			src.hallway_to_color |= list(room.name = chosen_colour)
+		src.icon_state = src.hallway_to_color[room.name]
+		//Some icon states are evil and fucked up
+		if(src.icon_state in src.inverted_corners)
+			if(src.is_corner)
+				src.is_corner = FALSE
+				var/dir_to_set = src.dir
+				switch(src.dir)
+					if(NORTH)
+						dir_to_set = NORTHWEST
+					if(SOUTH)
+						dir_to_set = SOUTHWEST
+					if(EAST)
+						dir_to_set = NORTHEAST
+					if(WEST)
+						dir_to_set = SOUTHEAST
+				src.dir = dir_to_set
+			else if(!is_cardinal(src.dir))
+				src.is_corner = TRUE
+				var/dir_to_set = src.dir
+				switch(src.dir)
+					if(NORTHWEST)
+						dir_to_set = SOUTH
+					if(NORTHEAST)
+						dir_to_set = EAST
+					if(SOUTHWEST)
+						dir_to_set = WEST
+					if(SOUTHEAST)
+						dir_to_set = NORTH
+				src.dir = dir_to_set
+		//Not all corner sprites use the naming convention
+		if(src.is_corner)
+			src.icon_state = src.corner_icon_overrides[src.icon_state] || "[src.icon_state]corner"
+		//WAAAAAAAAAAAGH
+		if(src.icon_state == "purplecorner" && (src.dir in list(EAST, WEST)))
+			src.dir = turn(src.dir, 180)
+
+/turf/simulated/floor/color_coded_hall/corner
+	icon_state = "whitecorner" //Default for mapping purposes
+	is_corner = TRUE
+
+/////////////////////////////////////////
 /turf/simulated/floor/neutral
 	icon_state = "fullneutral"
 
@@ -500,12 +584,6 @@
 /turf/simulated/floor/darkblue
 	icon_state = "fulldblue"
 
-/turf/simulated/floor/darkblue/checker
-	icon_state = "blue-dblue"
-
-/turf/simulated/floor/darkblue/checker/other
-	icon_state = "blue-dblue2"
-
 /turf/simulated/floor/darkblue/side
 	icon_state = "dblue"
 
@@ -651,6 +729,23 @@
 /turf/simulated/floor/yellowblack/corner
 	icon_state = "yellowblackcorner"
 
+/turf/simulated/floor/yellowwhite
+	icon_state = "yellowwhite"
+
+/turf/simulated/floor/yellowwhite/corner
+	icon_state = "yellowwhitecorner"
+
+/////////////////////////////////////////
+
+/turf/simulated/floor/lightyellow
+	icon_state = "fulllyellow"
+
+/turf/simulated/floor/lightyellow/side
+	icon_state = "lyellow"
+
+/turf/simulated/floor/lightyellow/corner
+	icon_state = "lyellowcorner"
+
 /////////////////////////////////////////
 
 /turf/simulated/floor/orange
@@ -662,20 +757,38 @@
 /turf/simulated/floor/orange/corner
 	icon_state = "orangecorner"
 
+/turf/simulated/floor/orange/checker
+	icon_state = "orangechecker"
+
 
 /turf/simulated/floor/orangeblack
-	icon_state = "fullcaution"
-
-/turf/simulated/floor/orangeblack/side
-	icon_state = "caution"
-
-/turf/simulated/floor/orangeblack/side/white
-	icon_state = "cautionwhite"
+	icon_state = "orangeblack"
 
 /turf/simulated/floor/orangeblack/corner
+	icon_state = "orangeblackcorner"
+
+
+/turf/simulated/floor/orangewhite
+	icon_state = "orangewhite"
+
+/turf/simulated/floor/orangewhite/corner
+	icon_state = "orangewhitecorner"
+
+/////////////////////////////////////////
+
+/turf/simulated/floor/caution
+	icon_state = "fullcaution"
+
+/turf/simulated/floor/caution/side
+	icon_state = "caution"
+
+/turf/simulated/floor/caution/white
+	icon_state = "cautionwhite"
+
+/turf/simulated/floor/caution/corner
 	icon_state = "cautioncorner"
 
-/turf/simulated/floor/orangeblack/corner/white
+/turf/simulated/floor/caution/corner/white
 	icon_state = "cautionwhitecorner"
 
 /////////////////////////////////////////
@@ -735,7 +848,7 @@ TYPEINFO(/turf/simulated/floor/carpet)
 	mat_appearances_to_ignore = list("cotton")
 /turf/simulated/floor/carpet
 	name = "carpet"
-	icon = 'icons/turf/carpet.dmi'
+	icon = 'icons/turf/floors/carpet.dmi'
 	icon_state = "red1"
 	step_material = "step_carpet"
 	step_priority = STEP_PRIORITY_MED
@@ -744,11 +857,11 @@ TYPEINFO(/turf/simulated/floor/carpet)
 
 /turf/simulated/floor/carpet/grime
 	name = "cheap carpet"
-	icon = 'icons/turf/floors.dmi'
+	icon = 'icons/turf/floors/carpet.dmi'
 	icon_state = "grimy"
 
 /turf/simulated/floor/carpet/arcade
-	icon = 'icons/turf/floors.dmi'
+	icon = 'icons/turf/floors/carpet.dmi'
 	icon_state = "arcade_carpet"
 
 /turf/simulated/floor/carpet/arcade/half
@@ -758,16 +871,15 @@ TYPEINFO(/turf/simulated/floor/carpet)
 	icon_state = "arcade_carpet_blank"
 
 /turf/simulated/floor/carpet/office
-	icon = 'icons/turf/floors.dmi'
+	icon = 'icons/turf/floors/carpet.dmi'
 	icon_state = "office_carpet"
 
 /turf/simulated/floor/carpet/office/other
-	icon = 'icons/turf/floors.dmi'
 	icon_state = "office_carpet2"
 
 DEFINE_FLOORS(carpet/regalcarpet,
 	name = "regal carpet";\
-	icon = 'icons/turf/floors.dmi';\
+	icon = 'icons/turf/floors/carpet.dmi';\
 	icon_state = "regal_carpet";\
 	step_material = "step_carpet";\
 	step_priority = STEP_PRIORITY_MED)
@@ -780,7 +892,7 @@ DEFINE_FLOORS(carpet/regalcarpet/innercorner,
 
 DEFINE_FLOORS(carpet/darkcarpet,
 	name = "dark carpet";\
-	icon = 'icons/turf/floors.dmi';\
+	icon = 'icons/turf/floors/carpet.dmi';\
 	icon_state = "dark_carpet";\
 	step_material = "step_carpet";\
 	step_priority = STEP_PRIORITY_MED)
@@ -793,7 +905,7 @@ DEFINE_FLOORS(carpet/darkcarpet/innercorner,
 
 DEFINE_FLOORS(carpet/clowncarpet,
 	name = "clown carpet";\
-	icon = 'icons/turf/floors.dmi';\
+	icon = 'icons/turf/floors/carpet.dmi';\
 	icon_state = "clown_carpet";\
 	step_material = "step_carpet";\
 	step_priority = STEP_PRIORITY_MED)
@@ -870,11 +982,20 @@ DEFINE_FLOORS(twotone/blue,
 DEFINE_FLOORS(twotone/yellow,
 	icon_state = "twotone_yellow")
 
+DEFINE_FLOORS(twotone/orange,
+	icon_state = "twotone_orange")
+
 DEFINE_FLOORS(twotone/white,
 	icon_state = "twotone_white")
 
 DEFINE_FLOORS(twotone/black,
 	icon_state = "twotone_black")
+
+DEFINE_FLOORS(twotone/darkblue,
+	icon_state = "twotone_dblue")
+
+DEFINE_FLOORS(twotone/darkpurple,
+	icon_state = "twotone_dpurple")
 
 /////////////////////////////////////////
 
@@ -1046,6 +1167,16 @@ DEFINE_FLOORS(minitiles/black,
 /turf/simulated/floor/specialroom/gym
 	name = "boxing mat"
 	icon_state = "boxing"
+
+	Entered(atom/movable/M, atom/OldLoc)
+		..()
+		if (!istype(OldLoc, /turf/simulated/floor/specialroom/gym) && M.hasStatus("wrestler"))
+			M.changeStatus("wrestler", INFINITE_STATUS, M)
+
+	Exited(atom/movable/M, atom/newloc)
+		..()
+		if (!istype(newloc, /turf/simulated/floor/specialroom/gym) && M.hasStatus("wrestler"))
+			M.changeStatus("wrestler", 5 SECONDS, M)
 
 /turf/simulated/floor/specialroom/gym/alt
 	name = "gym mat"
@@ -1399,8 +1530,9 @@ TYPEINFO(/turf/simulated/floor/snow)
 	name = "snow"
 	default_material = null
 	icon_state = "snow1"
-	step_material = "step_outdoors"
+	step_material = "step_snow"
 	step_priority = STEP_PRIORITY_MED
+	can_dig = TRUE
 
 	New()
 		..()
@@ -1412,6 +1544,10 @@ TYPEINFO(/turf/simulated/floor/snow)
 			icon_state = "snow4"
 		src.set_dir(pick(cardinal))
 
+	Uncrossed(atom/movable/AM)
+		. = ..()
+		src.snow_prints(AM)
+
 /turf/simulated/floor/snow/snowball
 
 	New()
@@ -1421,6 +1557,7 @@ TYPEINFO(/turf/simulated/floor/snow)
 /turf/simulated/floor/snow/green
 	name = "snow-covered floor"
 	icon_state = "snowgreen"
+	can_dig = FALSE
 
 /turf/simulated/floor/snow/green/corner
 	name = "snow-covered floor"
@@ -1430,8 +1567,9 @@ DEFINE_FLOORS(snowcalm,
 	name = "snow";\
 	icon = 'icons/turf/floors.dmi';\
 	icon_state = "snow_calm";\
-	step_material = "step_outdoors";\
-	step_priority = STEP_PRIORITY_MED)
+	step_material = "step_snow";\
+	step_priority = STEP_PRIORITY_MED;\
+	can_dig = TRUE)
 
 DEFINE_FLOORS(snowcalm/border,
 	icon_state = "snow_calm_border")
@@ -1440,8 +1578,9 @@ DEFINE_FLOORS(snowrough,
 	name = "snow";\
 	icon = 'icons/turf/floors.dmi';\
 	icon_state = "snow_rough";\
-	step_material = "step_outdoors";\
-	step_priority = STEP_PRIORITY_MED)
+	step_material = "step_snow";\
+	step_priority = STEP_PRIORITY_MED;\
+	can_dig = TRUE)
 
 DEFINE_FLOORS(snowrough/border,
 	icon_state = "snow_rough_border")
@@ -1525,7 +1664,8 @@ TYPEINFO(/turf/simulated/floor/grass)
 	mat_changedesc = 0
 	step_material = "step_outdoors"
 	step_priority = STEP_PRIORITY_MED
-	default_material = "synthrubber"
+	default_material = "synthrubber_green"
+	can_dig = TRUE
 
 	#ifdef SEASON_WINTER
 	New()
@@ -1541,6 +1681,65 @@ TYPEINFO(/turf/simulated/floor/grass)
 
 /turf/proc/grassify()
 	.=0
+
+/turf/proc/snow_prints(atom/movable/AM)
+	if (isliving(AM) && !HAS_ATOM_PROPERTY(AM, PROP_ATOM_FLOATING))
+		var/mob/living/M = AM
+		if (M.lying)
+			var/obj/effect/snow_step/dragged = new(src)
+			dragged.icon_state = "tracks" // TODO: tracks but the middle is filled in a little
+			dragged.dir = AM.dir
+			return
+
+
+		var/l_leg_icon_state
+		var/r_leg_icon_state
+
+		if (ishuman(AM))
+			var/mob/living/carbon/human/H = AM
+			if (H.limbs?.l_leg)
+				if (H.limbs.l_leg.kind_of_limb & LIMB_TREADS)
+					l_leg_icon_state = "tracks"
+				else
+					l_leg_icon_state = "footprints"
+			if (H.limbs?.r_leg)
+				if (H.limbs.r_leg.kind_of_limb & LIMB_TREADS)
+					r_leg_icon_state = "tracks"
+				else
+					r_leg_icon_state = "footprints"
+
+		else if (isrobot(AM))
+			var/mob/living/silicon/robot/R = AM
+			if (R.part_leg_l)
+				if (R.part_leg_l.kind_of_limb & LIMB_TREADS)
+					l_leg_icon_state = "tracks"
+				else
+					l_leg_icon_state = "footprints"
+			if (R.part_leg_r)
+				if (R.part_leg_r.kind_of_limb & LIMB_TREADS)
+					r_leg_icon_state = "tracks"
+				else
+					r_leg_icon_state = "footprints"
+
+		// both legs are the same, use a single combined iconstate
+		if (l_leg_icon_state == r_leg_icon_state)
+			var/obj/effect/snow_step/both_steppy = new(src)
+			if(l_leg_icon_state == "footprints")
+				l_leg_icon_state = pick("footprints1","footprints2")
+			both_steppy.icon_state = l_leg_icon_state
+			both_steppy.dir = AM.dir
+			return
+
+		// separate or one leg
+		if (l_leg_icon_state)
+			var/obj/effect/snow_step/left_steppy = new(src)
+			left_steppy.icon_state = "[l_leg_icon_state]L"
+			left_steppy.dir = AM.dir
+		if (r_leg_icon_state)
+			var/obj/effect/snow_step/right_steppy = new(src)
+			right_steppy.icon_state = "[r_leg_icon_state]R"
+			right_steppy.dir = AM.dir
+		return
 
 /// wetType: [-2 = glue, -1 = slime, 0 = dry, 1 = water, 2 = lube, 3 = superlube]
 /// silent: makes the overlay invisible and prevents the sound effect
@@ -1580,24 +1779,56 @@ TYPEINFO(/turf/simulated/floor/grass)
 		catwalk?.ClearSpecificOverlays("wet_overlay")
 	src.wet = 0
 
+
+/obj/effect/snow_step
+	icon = 'icons/obj/decals/blood/blood.dmi'
+	anchored = ANCHORED_ALWAYS
+	layer = DECAL_LAYER
+	plane = PLANE_NOSHADOW_BELOW
+	appearance_flags = RESET_COLOR | RESET_TRANSFORM | RESET_ALPHA | NO_CLIENT_COLOR | TILE_BOUND
+	color = "#91b8d0"
+
+	New()
+		. = ..()
+		var/weather_severity = 0
+		src.fade_away((10-(weather_severity*3)) * 10 DECI SECONDS)
+		return
+
+	proc/weather_fade()
+		var/weather_severity = 0
+		if (isnull(weather_severity) || weather_severity < 1)
+			return
+
+		// todo: Add dynamic selection of weather severity
+		// Using active events, parallax, or other indicators
+		// sev0 = 10 seconds (clear skies)
+		// sev1 = 7 seconds (light snow)
+		// sev2 = 4 seconds (heavy snow)
+		// sev3 = 1 second (blizzard)
+		src.fade_away((10-(weather_severity*3)) * 10 DECI SECONDS)
+
+	proc/fade_away(time)
+		animate_buff_out_time(src, time)
+		SPAWN(time)
+			qdel(src)
+
 /turf/simulated/floor/grassify()
 	src.icon = 'icons/turf/outdoors.dmi'
-	src.icon_state = "grass"
+	src.icon_state = pick("grass", "grass_1", "grass_2", "grass_3")
 	src.UpdateIcon()
 	if(prob(30))
-		src.icon_state += pick("_p", "_w", "_b", "_y", "_r", "_a")
+		src.icon_state = pick("grass_p", "grass_w", "grass_b", "grass_y", "grass_r", "grass_a")
 	src.name = "grass"
-	src.set_dir(pick(cardinal))
 	step_material = "step_outdoors"
 	step_priority = STEP_PRIORITY_MED
 
 /turf/unsimulated/floor/grassify()
 	src.icon = 'icons/turf/outdoors.dmi'
-	src.icon_state = "grass"
+	src.icon_state = pick("grass", "grass_1", "grass_2", "grass_3")
+	src.UpdateIcon()
 	if(prob(30))
-		src.icon_state += pick("_p", "_w", "_b", "_y", "_r", "_a")
+		src.icon_state = pick("grass_p", "grass_w", "grass_b", "grass_y", "grass_r", "grass_a")
 	src.name = "grass"
-	src.set_dir(pick(cardinal))
 	step_material = "step_outdoors"
 	step_priority = STEP_PRIORITY_MED
 
@@ -1628,6 +1859,7 @@ TYPEINFO(/turf/simulated/floor/grasstodirt)
 	#endif
 	mat_changename = 0
 	mat_changedesc = 0
+	can_dig = TRUE
 
 TYPEINFO(/turf/simulated/floor/dirt)
 	mat_appearances_to_ignore = list("steel","synthrubber")
@@ -1637,6 +1869,7 @@ TYPEINFO(/turf/simulated/floor/dirt)
 	icon_state = "dirt"
 	mat_changename = 0
 	mat_changedesc = 0
+	can_dig = TRUE
 
 /////////////////////////////////////////
 
@@ -1651,6 +1884,7 @@ TYPEINFO(/turf/simulated/floor/marslike)
 	icon_state = "placeholder"
 	step_material = "step_outdoors"
 	step_priority = STEP_PRIORITY_MED
+	can_dig = TRUE
 
 /turf/simulated/floor/marslike/t1
 	icon_state = "t1"
@@ -1714,7 +1948,8 @@ DEFINE_FLOORS(grasslush,
 	mat_changename = 0;\
 	mat_changedesc = 0;\
 	step_material = "step_outdoors";\
-	step_priority = STEP_PRIORITY_MED)
+	step_priority = STEP_PRIORITY_MED;\
+	can_dig = TRUE)
 
 DEFINE_FLOORS(grasslush/border,
 	icon_state = "grass_lush_border")
@@ -1856,8 +2091,9 @@ DEFINE_FLOORS(solidcolor/black/fullbright,
 	if (!src.allows_vehicles && (istype(mover, /obj/machinery/vehicle) && !istype(mover,/obj/machinery/vehicle/tank)))
 		if (!( locate(/obj/machinery/mass_driver, src) ))
 			var/obj/machinery/vehicle/O = mover
-			if (istype(O?.sec_system, /obj/item/shipcomponent/secondary_system/crash)) //For ships crashing with the SEED
-				var/obj/item/shipcomponent/secondary_system/crash/I = O.sec_system
+			var/sec_system = O?.get_part(POD_PART_SECONDARY)
+			if (istype(sec_system, /obj/item/shipcomponent/secondary_system/crash)) //For ships crashing with the SEED
+				var/obj/item/shipcomponent/secondary_system/crash/I = sec_system
 				if (I.crashable)
 					mover.Bump(src)
 					return TRUE
@@ -1968,9 +2204,10 @@ DEFINE_FLOORS(solidcolor/black/fullbright,
 	setIntact(FALSE)
 	broken = 0
 	burnt = 0
-	if(default_material)
-		var/datum/material/mat = istext(default_material) ? getMaterial(default_material) : default_material
-		src.setMaterial(mat)
+	if(src.plating_material)
+		src.setMaterial(src.plating_material)
+	else if(src.default_material)
+		src.setMaterial(getMaterial(src.default_material))
 	else
 		src.setMaterial(getMaterial("steel"))
 	levelupdate()
@@ -1987,6 +2224,8 @@ DEFINE_FLOORS(solidcolor/black/fullbright,
 
 /turf/simulated/floor/proc/pry_tile(obj/item/C as obj, mob/user as mob, params)
 	if (!intact)
+		return
+	if (!src.pryable)
 		return
 	if(src.reinforced)
 		boutput(user, SPAN_ALERT("You can't pry apart reinforced flooring! You'll have to loosen it with a welder or wrench instead."))
@@ -2028,6 +2267,8 @@ DEFINE_FLOORS(solidcolor/black/fullbright,
 		return 0
 
 	if (ispryingtool(C))
+		if(src.name == "grass")
+			src.step_material = initial(step_material)
 		src.pry_tile(C,user,params)
 		return
 
@@ -2067,12 +2308,14 @@ DEFINE_FLOORS(solidcolor/black/fullbright,
 			newParams["quick_replace"] = TRUE
 			src.Attackby(P, user, newParams)
 			do_hide = FALSE //don't stuff things under the floor if we're just swapping/replacing a broken tile
+			if(src.name == "grass")
+				src.step_material = initial(step_material)
 
 		// Don't replace with an [else]! If a prying tool is found above [intact] might become 0 and this runs too, which is how floor swapping works now! - BatElite
 		if (!intact)
 			if(T.amount >= 1)
 				restore_tile(do_hide)
-				src.default_material = src.material
+				src.plating_material = src.material
 
 				// if we have a special icon state and it doesn't have a material variant
 				// and at the same time the base floor icon state does have a material variant
@@ -2213,9 +2456,8 @@ DEFINE_FLOORS(solidcolor/black/fullbright,
 			K.Attackby(C, user, params)
 
 	else if (!user.pulling || user.pulling.anchored || (user.pulling.loc != user.loc && BOUNDS_DIST(user, user.pulling) > 0)) // this seemed like the neatest way to make attack_hand still trigger when needed
+		..()
 		src.material_trigger_when_attacked(C, user, 1)
-	else
-		return attack_hand(user)
 
 /turf/simulated/floor/proc/reinforce(obj/item/rods/I)
 	src.ReplaceWithEngineFloor()
@@ -2265,7 +2507,7 @@ DEFINE_FLOORS(solidcolor/black/fullbright,
 
 /turf/simulated/floor/restore_tile(do_hide = TRUE)
 	..()
-	if (!do_hide)
+	if (!do_hide || (locate(/obj/table) in src))
 		return
 	for (var/obj/item/item in src.contents)
 		if (item.w_class <= W_CLASS_TINY && !item.anchored) //I wonder if this will cause problems
@@ -2378,8 +2620,40 @@ DEFINE_FLOORS_SIMMED_UNSIMMED(racing/rainbow_road,
 		name = "glowing wall"
 		desc = "It seems to be humming slightly. Huh."
 		luminosity = 2
-		icon_state = "bluewall_glow"
+		icon = 'icons/misc/worlds.dmi'
+		icon_state = "bluedoor_1"
 		can_replace_with_stuff = 1
+
+		// borrowed from /obj/strip_door to make this easier
+		// i dont know why this is a wall, and i dont think i want to know.
+		var/static/list/connects_to = typecacheof(list(
+			/obj/machinery/door,
+			/obj/window,
+			/turf/simulated/wall/auto,
+			/turf/unsimulated/wall/auto,
+			/obj/precursor_puzzle/glowing_door
+		))
+
+		New()
+			..()
+			src.UpdateIcon()
+			// we shouldnt have to update neighbors because nobody's building these
+
+		update_icon()
+			..()
+			var/connectdir = get_connected_directions_bitflag(connects_to)
+			if ((connectdir & NORTH) && (connectdir & SOUTH))
+				src.dir = EAST
+				return
+			if ((connectdir & EAST) && (connectdir & WEST))
+				src.dir = NORTH
+				return
+			if ((connectdir & NORTH) || (connectdir & SOUTH))
+				src.dir = EAST
+				return
+			if ((connectdir & EAST) || (connectdir & WEST))
+				src.dir = NORTH
+				return
 
 		attackby(obj/item/W, mob/user)
 			if (istype(W, /obj/item/device/key/generic/coldsteel))
@@ -2577,6 +2851,20 @@ TYPEINFO(/turf/simulated/floor/auto)
 				edge_overlay.plane = PLANE_FLOOR
 				T.AddOverlays(edge_overlay, "edge_[direction]")
 
+/turf/simulated/floor/auto/grass
+	name = "grass"
+	icon = 'icons/turf/outdoors.dmi'
+	#ifdef SEASON_AUTUMN
+	icon_state = "grass_autumn"
+	#else
+	icon_state = "grass"
+	#endif
+	mat_changename = 0
+	mat_changedesc = 0
+	step_material = "step_outdoors"
+	step_priority = STEP_PRIORITY_MED
+	can_dig = TRUE
+
 /turf/simulated/floor/auto/grass/swamp_grass
 	name = "swamp grass"
 	desc = "Grass. In a swamp. Truly fascinating."
@@ -2609,6 +2897,7 @@ TYPEINFO(/turf/simulated/floor/auto)
 	icon_state = "dirt"
 	edge_priority_level = FLOOR_AUTO_EDGE_PRIORITY_DIRT
 	icon_state_edge = "dirtedge"
+	can_dig = TRUE
 
 /turf/simulated/floor/auto/sand
 	name = "sand"
@@ -2617,6 +2906,7 @@ TYPEINFO(/turf/simulated/floor/auto)
 	icon_state = "sand_other"
 	edge_priority_level = FLOOR_AUTO_EDGE_PRIORITY_DIRT + 1
 	icon_state_edge = "sand_edge"
+	can_dig = TRUE
 	var/tuft_prob = 2
 
 	New()
@@ -2717,13 +3007,18 @@ TYPEINFO(/turf/simulated/floor/auto/water/ice)
 	icon_state = "snow1"
 	edge_priority_level = FLOOR_AUTO_EDGE_PRIORITY_GRASS + 1
 	icon_state_edge = "snow_edge"
-	step_material = "step_outdoors"
+	step_material = "step_snow"
 	step_priority = STEP_PRIORITY_MED
+	can_dig = TRUE
 
 	New()
 		. = ..()
 		if(src.type == /turf/simulated/floor/auto/snow && prob(10))
 			src.icon_state = "snow[rand(1,5)]"
+
+	Uncrossed(atom/movable/AM)
+		. = ..()
+		src.snow_prints(AM)
 
 /turf/simulated/floor/auto/snow/rough
 	name = "snow"
@@ -2743,6 +3038,7 @@ TYPEINFO(/turf/simulated/floor/auto/water/ice)
 	desc = ""
 	icon = 'icons/misc/worlds.dmi'
 	icon_state = "swampgrass"
+	can_dig = TRUE
 
 	New()
 		..()
@@ -2754,6 +3050,7 @@ TYPEINFO(/turf/simulated/floor/auto/water/ice)
 	desc = ""
 	icon = 'icons/misc/worlds.dmi'
 	icon_state = "swampgrass_edge"
+	can_dig = TRUE
 
 TYPEINFO(/turf/simulated/floor/auto/glassblock)
 	mat_appearances_to_ignore = list("steel","synthrubber","glass")

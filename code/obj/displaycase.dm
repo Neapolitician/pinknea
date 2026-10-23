@@ -5,7 +5,7 @@
 	desc = "A display case for antique possessions."
 	density = 1
 	anchored = ANCHORED
-	material_amt = 0.3
+	material_amt = MATERIAL::AMOUNT::SHEET * 3
 	var/health = 30
 	var/obj/item/displayed = null // The item held within.
 	var/destroyed = 0
@@ -148,7 +148,7 @@
 		overlays += displayed
 		boutput(user, SPAN_NOTICE("You place the [W.name] in the display case."))
 	else // When punched
-		user.lastattacked = src
+		user.lastattacked = get_weakref(src)
 		attack_particle(user, src)
 		src.health -= W.force
 		src.healthcheck()
@@ -158,7 +158,7 @@
 /obj/displaycase/attack_hand(mob/user)
 	if (user.a_intent == INTENT_HARM)
 		user.visible_message(SPAN_ALERT("[user] kicks the display case."))
-		user.lastattacked = src
+		user.lastattacked = get_weakref(src)
 		attack_particle(user, src)
 		src.health -= 2
 		src.healthcheck()

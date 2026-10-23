@@ -30,11 +30,13 @@ TYPEINFO(/obj/machinery/manufacturer)
 	var/icon_base = "general" //! This is used to make icon state changes cleaner by setting it to "fab-[icon_base]"
 	density = TRUE
 	anchored = ANCHORED
+	provides_grip = TRUE
 	power_usage = 200
 
 	/// req_access is used to lock out specific features and not limit deconstruction therefore DECON_NO_ACCESS is required
 	req_access = list(access_heads)
 	event_handler_flags = NO_MOUSEDROP_QOL
+	object_flags = NO_GHOSTCRITTER | GHOSTDRONE_ALLOWED
 	deconstruct_flags = DECON_SCREWDRIVER | DECON_WRENCH | DECON_WELDER | DECON_WIRECUTTERS | DECON_MULTITOOL | DECON_NO_ACCESS
 	flags = NOSPLASH | FLUID_SUBMERGE
 	layer = STORAGE_LAYER
@@ -72,7 +74,7 @@ TYPEINFO(/obj/machinery/manufacturer)
 	var/original_duration = 0 //! Original duration of the currently queued print, used to keep track of progress when M.time gets modified weirdly in queueing
 	var/time_left = 0 //! Time left until the current blueprint is complete. Updated on pausing and on starting a new blueprint.
 	var/time_started = 0 //! Time the blueprint was queued, or if paused/resumed, the time we resumed the blueprint.
-	var/speed = DEFAULT_SPEED //! Controls how fast blueprints are produced. Higher speed settings have a exponential effect on power use.
+	var/speed = DEFAULT_SPEED //! Controls how fast blueprints are produced. Higher speed settings have an exponential effect on power use.
 	var/repeat = FALSE //! Controls whether or not to repeat the first item in the queue while working.
 	var/output_cap = MAX_OUTPUT //! The maximum amount of produce this can dispense on outputting a blueprint's chosen outputs.
 	var/list/datum/manufacture/queue = list() //! A list of manufacture datums in the form of a queue. Blueprints are taken from index 1 and added at the last index
@@ -98,8 +100,8 @@ TYPEINFO(/obj/machinery/manufacturer)
 	var/stored_previous_blueprint_data = "" //! JSON-encoded string of the blueprint data. used for comparisons in get_producibility_for_blueprints
 
 	/* Production options */
-	/// A list of valid categories the manufacturer will use. Any invalid provided categories are assigned "Miscellaneous".
-	var/list/categories = list("Tool", "Clothing", "Resource", "Component", "Organ", "Machinery", "Medicine", "Miscellaneous", "Downloaded")
+	/// A list of valid categories the manufacturer will use. Any invalid provided categories are assigned MANUFACTURER::CATEGORY::MISCELLANEOUS. Defined in New()
+	var/list/categories = null
 	var/accept_blueprints = TRUE //! Whether or not we accept blueprints from the ruk kit into this manufacturer.
 
 	var/list/available = list() //! A list of every manufacture datum typepath available in this unit subtype by default
@@ -123,11 +125,31 @@ TYPEINFO(/obj/machinery/manufacturer)
 	var/static/list/text_bad_output_adjective = list("janky","crooked","warped","shoddy","shabby","lousy","crappy","shitty")
 	var/datum/action/action_bar = null
 
+	///!!very hacky and dumb!! All manufacturers with the same share_id have the same storage datum, ie share materials inherently
+	var/share_id = null
+
+	var/static/datum/forensic_display/forensic_pattern_disp = new("Recently Fabricated: @F")
+	var/forensic_pattern_prefix = "FAB"
+	var/datum/forensic_id/forensic_pattern
+
 	New()
 		START_TRACKING
+		categories = MANUFACTURER.CATEGORY._get_namespace_constants()
+
+		if (src.share_id)
+			var/tracking_id = TR_CAT_MANUFACTURER_LINK + src.share_id
+			for (var/obj/machinery/manufacturer/other as anything in by_cat[tracking_id])
+				if (other.share_id == src.share_id)
+					src.storage = other.storage //lalala I cant hear youu I'm too busy committing code crimess
+					break
+			src.ensure_contents() //so that the first one consistently makes its contents
+			src.claim_free_resources() //add them to the pool
+			START_TRACKING_CAT(tracking_id)
+			src.UpdateOverlays(image(src.icon, "fab-dish", layer=src.layer + 0.1), "share-dish")
 		..()
 		MAKE_SENDER_RADIO_PACKET_COMPONENT(src.net_id, null, src.frequency)
 		src.net_id = generate_net_id(src)
+		src.forensic_pattern = register_id("[src.forensic_pattern_prefix]-[build_id_unique(/proc/build_id_pattern, list("L###"))]")
 
 		if(!src.link)
 			var/turf/T = get_turf(src)
@@ -153,6 +175,8 @@ TYPEINFO(/obj/machinery/manufacturer)
 
 	disposing()
 		STOP_TRACKING
+		if (src.share_id)
+			STOP_TRACKING_CAT(TR_CAT_MANUFACTURER_LINK + src.share_id)
 		src.remove_storage()
 		manuf_controls.manufacturing_units -= src
 		src.work_display = null
@@ -272,6 +296,15 @@ TYPEINFO(/obj/machinery/manufacturer)
 			src.take_damage(damage / 2)
 		else if (P.proj_data.damage_type == D_PIERCING)
 			src.take_damage(damage)
+
+	overload_act()
+		if (src.is_broken())
+			return FALSE
+		src.health = 25
+		src.visible_message(SPAN_ALERT("<b>[src] breaks down and stops working!</b>"))
+		src.status |= BROKEN
+		src.power_change()
+		return TRUE
 
 	power_change()
 		if (QDELETED(src))
@@ -417,7 +450,7 @@ TYPEINFO(/obj/machinery/manufacturer)
 		var/list/as_list = list()
 		for (var/datum/manufacture/M as anything in L)
 			if (isnull(M.category) || !(M.category in src.categories)) // fix for not displaying blueprints/manudrives
-				M.category = "Miscellaneous"
+				M.category = MANUFACTURER::CATEGORY::MISCELLANEOUS
 				logTheThing(LOG_DEBUG, src, "Manufacturing blueprint [M] has category [M.category], which is not on the list of categories for [src]!")
 			if (length(as_list[M.category]) == 0)
 				as_list[M.category] = list()
@@ -451,9 +484,9 @@ TYPEINFO(/obj/machinery/manufacturer)
 		var/img
 		if (istype(M, /datum/manufacture/mechanics))
 			var/datum/manufacture/mechanics/mech = M
-			img = getItemIcon(mech.frame_path, C = user.client)
+			img = getItemIcon(mech.frame_path)
 		else
-			img = getItemIcon(M.item_outputs[1], C = user.client)
+			img = getItemIcon(M.item_outputs[1])
 
 		var/requirement_data = list()
 		for (var/datum/manufacturing_requirement/R as anything in M.item_requirements)
@@ -539,6 +572,7 @@ TYPEINFO(/obj/machinery/manufacturer)
 			if (!(status & NOPOWER || status & BROKEN))
 				if (src.shock(user, 33))
 					return
+		src.add_fingerprint(user)
 		src.ui_interact(user)
 
 	proc/is_electrified()
@@ -809,28 +843,29 @@ TYPEINFO(/obj/machinery/manufacturer)
 					account["current_money"] -= total
 					storage.eject_ores(ore_name, get_output_location(), quantity, transmit=1, user=usr)
 
-						// This next bit is stolen from PTL Code
+					// This next bit is stolen from PTL Code
 					var/list/accounts = \
-						data_core.bank.find_records("job", "Chief Engineer") + \
-						data_core.bank.find_records("job", "Miner")
-
+						data_core.general.find_records("rank", "Chief Engineer") + \
+						data_core.general.find_records("rank", "Miner")
 
 					var/datum/signal/minerSignal = get_free_signal()
 					minerSignal.source = src
-					//any non-divisible amounts go to the shipping budget
+					//any non-divisible amounts go to the supply budget
 					var/leftovers = 0
 					if(length(accounts))
 						leftovers = subtotal % length(accounts)
 						var/divisible_amount = subtotal - leftovers
 						if(divisible_amount)
 							var/amount_per_account = divisible_amount/length(accounts)
-							for(var/datum/db_record/t as anything in accounts)
-								t["current_money"] += amount_per_account
-							minerSignal.data = list("address_1"="00000000", "command"="text_message", "sender_name"="ROCKBOX™-MAILBOT",  "group"=list(MGD_MINING, MGA_SALES), "sender"=src.net_id, "message"="Notification: [amount_per_account] credits earned from Rockbox™ sale, deposited to your account.")
+							for(var/datum/db_record/gen_rec as anything in accounts)
+								var/datum/db_record/bank_rec = global.data_core.bank.find_record("id", gen_rec["id"])
+								if (istype(bank_rec))
+									bank_rec["current_money"] += amount_per_account
+									minerSignal.data = list("address_1"="00000000", "command"="text_message", "sender_name"="ROCKBOX™-MAILBOT",  "group"=list(MGT_MINING, MGA_SALES), "sender"=src.net_id, "message"="Notification: [amount_per_account] credits earned from Rockbox™ sale, deposited to your account.")
 					else
 						leftovers = subtotal
-						minerSignal.data = list("address_1"="00000000", "command"="text_message", "sender_name"="ROCKBOX™-MAILBOT",  "group"=list(MGD_MINING, MGA_SALES), "sender"=src.net_id, "message"="Notification: [leftovers + sum_taxes] credits earned from Rockbox™ sale, deposited to the shipping budget.")
-					wagesystem.shipping_budget += (leftovers + sum_taxes)
+						minerSignal.data = list("address_1"="00000000", "command"="text_message", "sender_name"="ROCKBOX™-MAILBOT",  "group"=list(MGT_MINING, MGA_SALES), "sender"=src.net_id, "message"="Notification: [leftovers + sum_taxes] credits earned from Rockbox™ sale, deposited to the supply budget.")
+					wagesystem.budgets[BUDGET_CAT_DEPT_SUPPLY] += (leftovers + sum_taxes)
 					SEND_SIGNAL(src, COMSIG_MOVABLE_POST_RADIO_PACKET, minerSignal)
 					src.should_update_static = TRUE
 				else
@@ -982,12 +1017,12 @@ TYPEINFO(/obj/machinery/manufacturer)
 				if (src.health >= 50)
 					boutput(user, SPAN_ALERT("The wiring is fine. You need to weld the external plating to do further repairs."))
 				else
-					C.use(1)
-					src.take_damage(-10)
-					user.visible_message("<b>[user]</b> uses [C] to repair some of [src]'s cabling.")
-					playsound(src.loc, 'sound/items/Deconstruct.ogg', 50, 1)
-					if (src.health >= 50)
-						boutput(user, SPAN_NOTICE("The wiring is fully repaired. Now you need to weld the external plating."))
+					if(C.use(1))
+						src.take_damage(-10)
+						user.visible_message("<b>[user]</b> uses [C] to repair some of [src]'s cabling.")
+						playsound(src.loc, 'sound/items/Deconstruct.ogg', 50, 1)
+						if (src.health >= 50)
+							boutput(user, SPAN_NOTICE("The wiring is fully repaired. Now you need to weld the external plating."))
 
 		// Handling for tools (wrench, dismantle/reconstruct/load)
 		else if (iswrenchingtool(W))
@@ -1047,13 +1082,13 @@ TYPEINFO(/obj/machinery/manufacturer)
 
 		// Handling for cable coils (reconstruct)
 		else if (istype(W,/obj/item/cable_coil) && src.dismantle_stage == DISMANTLE_WIRES)
-			user.visible_message("<b>[user]</b> adds cabling to [src].")
-			src.dismantle_stage = DISMANTLE_PLATING_SHEETS
 			var/obj/item/cable_coil/C = W
-			C.use(1)
-			src.check_power_status()
-			src.shock(user,100)
-			src.build_icon()
+			if(C.use(1))
+				user.visible_message("<b>[user]</b> adds cabling to [src].")
+				src.dismantle_stage = DISMANTLE_PLATING_SHEETS
+				src.check_power_status()
+				src.shock(user,100)
+				src.build_icon()
 
 		// Handling for inserting manudrives
 		else if (istype(W,/obj/item/disk/data/floppy/manudrive))
@@ -1099,7 +1134,7 @@ TYPEINFO(/obj/machinery/manufacturer)
 		// Handling for calling parent proc + hitting the machine
 		else
 			..()
-			user.lastattacked = src
+			user.lastattacked = get_weakref(src)
 			attack_particle(user,src)
 			hit_twitch(src)
 			if (W.hitsound)
@@ -1200,7 +1235,7 @@ TYPEINFO(/obj/machinery/manufacturer)
 		var/list/bank_info = list()
 		var/list/keys_of_interest = list("name", "current_money")
 		for (var/key in keys_of_interest)
-			bank_info[key] = src.account.get_field(key)
+			bank_info[key] = src.account[key]
 		return bank_info
 
 	mouse_drop(over_object, src_location, over_location)
@@ -1488,6 +1523,10 @@ TYPEINFO(/obj/machinery/manufacturer)
 				src.speed = given_speed
 				post_signal(list("address_1" = sender, "sender" = src.net_id, "command" = "term_message", "data" = "ACK#SPEEDSET"))
 
+	on_forensic_scan(datum/forensic_scan/scan)
+		. = ..()
+		scan.add_text("Fabrication Pattern: [src.forensic_pattern.id]")
+
 	proc/post_signal(var/list/data)
 		var/datum/signal/new_signal = get_free_signal()
 		new_signal.source = src
@@ -1518,6 +1557,7 @@ TYPEINFO(/obj/machinery/manufacturer)
 		switch(wireIndex)
 			if(WIRE_EXTEND)
 				src.hacked = FALSE
+				src.UpdateOverlays(null, "indicator-hacked")
 			if(WIRE_SHOCK)
 				src.time_left_electrified = 0
 			if(WIRE_MALF)
@@ -1548,6 +1588,10 @@ TYPEINFO(/obj/machinery/manufacturer)
 		switch(wireIndex)
 			if(WIRE_EXTEND)
 				src.hacked = !src.hacked
+				if(src.hacked)
+					src.AddOverlays(image(src.icon, null, "indicator-hacked", layer = src.layer + 0.0001), "indicator-hacked")
+				else
+					src.UpdateOverlays(null, "indicator-hacked")
 			if (WIRE_SHOCK)
 				src.time_left_electrified = 30
 			if (WIRE_MALF)
@@ -1800,12 +1844,8 @@ TYPEINFO(/obj/machinery/manufacturer)
 		if (ispath(product))
 			if (istype(M,/datum/manufacture/))
 				A = new product(src)
-				if (isitem(A))
-					var/obj/item/I = A
-					M.modify_output(src, I, materials_used)
-					I.set_loc(src.get_output_location(I))
-				else
-					A.set_loc(src.get_output_location(A))
+				M.modify_output(src, A, materials_used)
+				A.set_loc(src.get_output_location(A))
 			else
 				A = new product(get_output_location())
 
@@ -1834,6 +1874,9 @@ TYPEINFO(/obj/machinery/manufacturer)
 		else if (isobj(product) || ismob(product))
 			A = product
 			A.set_loc(get_output_location())
+		if(A)
+			var/datum/forensic_data/basic/pattern_data = new(src.forensic_pattern, src.forensic_pattern_disp)
+			A.add_evidence(pattern_data)
 
 		return A
 
@@ -1930,6 +1973,12 @@ TYPEINFO(/obj/machinery/manufacturer)
 	proc/add_contents(obj/item/W, mob/user = null)
 		src.ensure_contents()
 		src.storage.add_contents(W, user, visible=FALSE)
+
+	remove_storage()
+		if (src.share_id) //don't qdel shared storages
+			src.storage = null
+			return
+		. = ..()
 
 	/// Safely gets our storage contents. In case someone does something like load materials into the machine before we have initialized our storage
 	/// Also ejects things w/o material or that aren't pieces, to ensure safety
@@ -2090,24 +2139,6 @@ TYPEINFO(/obj/machinery/manufacturer)
 		if (src.completed && length(MA.queue))
 			SPAWN(0.1 SECONDS)
 				MA.begin_work(TRUE)
-
-/// Pre-build the icons for things manufacturers make
-/proc/build_manufacturer_icons()
-	for (var/datum/manufacture/P as anything in concrete_typesof(/datum/manufacture, FALSE))
-		if (ispath(P, /datum/manufacture/mechanics))
-			var/datum/manufacture/mechanics/M = P
-			if (!initial(M.frame_path))
-				continue
-			getItemIcon(initial(M.frame_path))
-
-		else
-			// temporarily create this so we can get the list from it
-			// i tried very hard to use initial() here and got nowhere,
-			// but the fact it's a list seems to not really go well with it
-			// maybe someone else can get it to work.
-			var/datum/manufacture/I = new P
-			if (I && length(I.item_outputs) && I.item_outputs[1])
-				getItemIcon(I.item_outputs[1])
 
 #undef MAX_QUEUE_LENGTH
 #undef DISMANTLE_NONE

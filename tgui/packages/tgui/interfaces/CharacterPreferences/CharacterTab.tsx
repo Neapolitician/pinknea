@@ -5,10 +5,10 @@
  * @license MIT
  */
 
-import { Box, Button, Image, LabeledList, Section } from 'tgui-core/components';
+import { Box, Button, LabeledList, Section } from 'tgui-core/components';
 
 import { useBackend } from '../../backend';
-import { ColorButton } from '../../components';
+import { ColorButton, TintedDmIcon } from '../../components';
 import { CharacterPreferencesData } from './type';
 
 const CustomDetail = ({ id, color, style }) => {
@@ -35,18 +35,31 @@ const CustomDetail = ({ id, color, style }) => {
   );
 };
 
-const CustomPart = ({ slot_id }) => {
+interface CustomPartProps {
+  slot_id: string;
+}
+
+const PART_SIZE = '64px';
+
+const CustomPart = ({ slot_id }: CustomPartProps) => {
   const { act, data } = useBackend<CharacterPreferencesData>();
+  const part = data.partsData[slot_id];
+  const iconRef = part?.icon;
+  if (!part || !iconRef) {
+    return (
+      <Button onClick={() => act('pick_part', { slot_id })}>
+        Not Selected
+      </Button>
+    );
+  }
   return (
-    <Button
-      onClick={() => act('pick_part', { slot_id: slot_id })}
-      tooltip={data.partsData[slot_id].name}
-    >
-      <Image
-        width="64px"
-        height="64px"
-        src={`data:image/png;base64,${data.partsData[slot_id].img}`}
-        backgroundColor="transparent"
+    <Button onClick={() => act('pick_part', { slot_id })} tooltip={part.name}>
+      <TintedDmIcon
+        icon={iconRef}
+        icon_state={part.iconState}
+        width={PART_SIZE}
+        height={PART_SIZE}
+        tint={part.skintoned ? data.skinTone : null}
       />
     </Button>
   );
@@ -135,8 +148,24 @@ export const CharacterTab = () => {
           </LabeledList.Item>
           <LabeledList.Divider />
           <LabeledList.Item label="Bionics">
-            <CustomPart slot_id={'r_arm'} />
-            <CustomPart slot_id={'l_arm'} />
+            <CustomPart slot_id="r_arm" />
+            <CustomPart slot_id="l_arm" />
+            <CustomPart slot_id="r_leg" />
+            <CustomPart slot_id="l_leg" />
+            <Box>
+              {'Trait points: '}
+              <Box
+                as="span"
+                color={data.traitsPointsTotal > 0 ? 'good' : 'bad'}
+              >
+                {data.traitsPointsTotal}
+              </Box>
+            </Box>
+          </LabeledList.Item>
+          <LabeledList.Divider />
+          <LabeledList.Item label="Organs">
+            <CustomPart slot_id="right_eye" />
+            <CustomPart slot_id="left_eye" />
             <Box>
               {'Trait points: '}
               <Box

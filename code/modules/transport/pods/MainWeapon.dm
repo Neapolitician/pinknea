@@ -5,6 +5,10 @@
 	var/mob/gunner = null
 	var/datum/projectile/current_projectile = new/datum/projectile/laser/light/pod
 	var/firerate = 8
+	/// number of projectiles that are fired when weapon is fired
+	var/shots_to_fire = 1
+	/// change to a degree in angles to give custom spread
+	var/spread = -1
 	var/weapon_score = 0.1
 	var/appearanceString
 
@@ -20,6 +24,35 @@
 
 	power_used = 65
 	system = "Main Weapon"
+
+	can_install(var/mob/user, var/obj/machinery/vehicle/vehicle)
+		if(vehicle.weapon_class == 0)
+			boutput(user, SPAN_ALERT("Weapons cannot be installed in this ship!"))
+			return FALSE
+		var/obj/item/shipcomponent/mainweapon/current_weapon = vehicle.get_part(POD_PART_MAIN_WEAPON)
+		if(current_weapon && !current_weapon.removable)
+			boutput(user, SPAN_ALERT("[current_weapon] is fused to the hull and cannot be removed."))
+			return FALSE
+		return TRUE
+
+	get_install_slot()
+		return POD_PART_MAIN_WEAPON
+
+	ship_install()
+		..()
+		if(src.ship.uses_weapon_overlays && src.appearanceString)
+			var/image/weap_image = image('icons/obj/pod_component128x128.dmi', "[src.appearanceString]", layer = ABOVE_OBJ_LAYER)
+			weap_image.appearance_flags = KEEP_APART | RESET_COLOR | RESET_ALPHA
+			weap_image.pixel_y -=32
+			weap_image.pixel_x -=32
+			src.copy_appearance_to_image(weap_image)
+			src.ship.UpdateOverlays(weap_image, "mainweapon")
+
+	ship_uninstall()
+		..()
+		if (src.ship.uses_weapon_overlays && src.appearanceString)
+			src.ship.UpdateOverlays(null, "mainweapon")
+
 	opencomputer(mob/user as mob)
 		if(user.loc != src.ship)
 			return
@@ -30,7 +63,7 @@
 			if(r_gunner)
 				dat += {"<B>Gunner:</B>"}
 				if(!gunner)
-					dat += {"<A href='?src=\ref[src];gunner=1'>Enter Gunner Seat</A><BR>"}
+					dat += {"<A href='byond://?src=\ref[src];gunner=1'>Enter Gunner Seat</A><BR>"}
 				else
 					dat += {"[src]<BR>"}
 			if(uses_ammunition)
@@ -63,15 +96,23 @@
 
 /obj/item/shipcomponent/mainweapon/buildTooltipContent()
 	. = ..() + src.current_projectile?.get_tooltip_content()
+	. += "<br><img src=\"[resource("images/tooltips/frenzy.png")]\" class='icon' style='width: .8em; height: .8em;' /> Firerate: [src.firerate / 10] seconds"
 	src.lastTooltipContent = .
 
 /obj/item/shipcomponent/mainweapon/proc/Fire(var/mob/user,var/shot_dir_override = -1)
 	if(ON_COOLDOWN(src, "fire", firerate))
 		return
+	EXTEND_COOLDOWN(src, "weapon_swap_cd", 10 SECONDS)
 	if(uses_ammunition)
 		if (remaining_ammunition < ship.AmmoPerShot())
 			boutput(user, "[ship.ship_message("You need [ship.AmmoPerShot()] to fire the weapon. You currently have [remaining_ammunition] loaded.")]")
 			return
+		else
+			if(remaining_ammunition <= ship.AmmoPerShot())  //Janky because this gets called before ammo is decremented by shooting.
+				boutput(user, "[ship.ship_message("<b>All ammunition expended.</b>")]")
+			else
+				boutput(user, "[ship.ship_message("[remaining_ammunition - ship.AmmoPerShot()] shots remaining.")]")
+
 
 	var/rdir = ship.dir
 	if (shot_dir_override > 1)
@@ -80,7 +121,7 @@
 	//	if ((rdir - 1) & rdir)
 	//		rdir &= 12
 	logTheThing(LOG_COMBAT, user, "driving [ship.name] fires [src.name] (<b>Dir:</b> <i>[dir2text(rdir)]</i>, <b>Projectile:</b> <i>[src.current_projectile]</i>) at [log_loc(ship)].") // Similar to handguns, but without target coordinates (Convair880).
-	ship.ShootProjectiles(user, current_projectile, rdir)
+	ship.ShootProjectiles(user, current_projectile, rdir, src.spread, src.shots_to_fire)
 	remaining_ammunition -= ship.AmmoPerShot()
 
 /obj/item/shipcomponent/mainweapon/proc/MakeGunner(mob/M as mob)
@@ -91,6 +132,7 @@
 	name = "Class-AX Light Long-range Phaser"
 	desc = "A phaser designed for scout vehicles. Features a more focused energy discharge, leading to an increased range."
 	current_projectile = new/datum/projectile/laser/light/longrange
+	appearanceString = "pod_weapon_ltlaser"
 	icon_state = "class-a"
 	muzzle_flash = "muzzle_flash_phaser"
 
@@ -100,7 +142,7 @@
 	power_used = 80
 	weapon_score = 0.7
 	current_projectile = new/datum/projectile/laser/mining
-	appearanceString = "pod_weapon_cutter_on"
+	appearanceString = "pod_weapon_mining_cutter"
 	firerate = 12
 	icon_state = "plasma-cutter"
 
@@ -109,7 +151,7 @@
 	desc = "A weak, short-range phaser that can cut through solid rock. Weak damage, but more effective against critters."
 	power_used = 10
 	current_projectile = new/datum/projectile/laser/light/mining
-	appearanceString = "pod_weapon_ltlaser"
+	appearanceString = "pod_weapon_mining_phaser"
 	firerate = 7
 	icon_state = "mining-phaser"
 
@@ -132,6 +174,15 @@
 	current_projectile = new/datum/projectile/laser/light/pod
 	icon_state = "class-a"
 	muzzle_flash = "muzzle_flash_phaser"
+
+/obj/item/shipcomponent/mainweapon/phaser/burst_phaser
+	name = "Mk 1.5e Burst Phaser"
+	desc = "A variant of the Mk 1.5 Light Phaser that fires a stronger burst of 3 shots at a third of the firerate."
+	firerate = 2.4 SECONDS
+	shots_to_fire = 3
+	current_projectile = new/datum/projectile/laser/light/pod/burst
+	appearanceString = "pod_weapon_ltlaser_burst"
+	icon_state = "class-a-burst"
 
 /obj/item/shipcomponent/mainweapon/phaser/short
 	name = "Mk 1.45 Light Phaser"
@@ -163,6 +214,15 @@
 	muzzle_flash = "muzzle_flash_laser"
 
 
+/obj/item/shipcomponent/mainweapon/maser
+	name = "Syndicate Maser Device"
+	desc = "A microwave beam weapon that bypasses pod armor to directly damage the pilot. Quite nasty."
+	weapon_score = 0.4
+	appearanceString = "pod_weapon_maser"
+	current_projectile = new/datum/projectile/laser/light/maser/pod
+	icon_state = "maser"
+	muzzle_flash = null
+
 /obj/item/shipcomponent/mainweapon/russian
 	name = "Svet-Oruzhiye Mk.4"
 	weapon_score = 0.6
@@ -178,7 +238,17 @@
 	desc = "A projectile-based weapon used to disable vehicles."
 	weapon_score = 0.6
 	current_projectile = new/datum/projectile/disruptor
+	appearanceString = "pod_weapon_disrupter"
 	icon_state = "disruptor-l"
+	muzzle_flash = "muzzle_flash_plaser"
+
+/obj/item/shipcomponent/mainweapon/stasis
+	name = "Stasis Charger"
+	desc = "An energy projectile weapon that holds a target in place for a limited amount of time."
+	weapon_score = 0.6
+	firerate = 25
+	current_projectile = new/datum/projectile/energy_bolt/stasis
+	icon_state = "assault-laser"
 	muzzle_flash = "muzzle_flash_plaser"
 
 /obj/item/shipcomponent/mainweapon/precursor
@@ -195,20 +265,100 @@
 	weapon_score = 1.25
 	power_used = 30
 	current_projectile = new/datum/projectile/bullet/a12/weak
-	appearanceString = "pod_weapon_gun_off"
+	appearanceString = "pod_weapon_gun_spes"
 	firerate = 10
 	icon_state = "spes"
 	muzzle_flash = "muzzle_flash"
+	contraband = 8
+
+/obj/item/shipcomponent/mainweapon/gun/pod_wars //normal nukies can have the fun version
+	firerate = 20
+
+/obj/item/shipcomponent/mainweapon/minigun
+	name = "Minigun"
+	desc = "A low damage but high firerate anti-personnel minigun stuffed into a pod weapon."
+	weapon_score = 1.25
+	firerate = 0.25 SECONDS
+	spread = 25
+	appearanceString = "pod_weapon_minigun"
+	current_projectile = new/datum/projectile/bullet/akm/pod
+	icon_state = "minigun"
+	muzzle_flash = "muzzle_flash"
+	contraband = 6
+
+/obj/item/shipcomponent/mainweapon/gun_9mm
+	name = "PEP-9 Ballistic System"
+	desc = "A peashooter attached to a kinetic podweapon, designed to fire 9mm rounds."
+	weapon_score = 1.25
+	power_used = 30
+	current_projectile = new/datum/projectile/bullet/bullet_9mm
+	appearanceString = "pod_weapon_gun_9mm"
+	firerate = 10
+	icon_state = "spes"
+	muzzle_flash = "muzzle_flash"
+	contraband = 5
+
+/obj/item/shipcomponent/mainweapon/gun_9mm/uses_ammo
+	name = "PEP-9L Ballistic System"
+	desc = "A peashooter attached to a kinetic podweapon, designed to fire 9mm rounds. It has an integral magazine that must be reloaded when empty."
+
+	uses_ammunition = 1
+	remaining_ammunition = 20
+
+/obj/item/shipcomponent/mainweapon/gun_22
+	name = "PEP-22 Ballistic System"
+	desc = "A peashooter attached to a kinetic podweapon, designed to fire 22 caliber rounds."
+	weapon_score = 1.25
+	power_used = 30
+	current_projectile = new/datum/projectile/bullet/bullet_22
+	appearanceString = "pod_weapon_gun_9mm"
+	firerate = 10
+	icon_state = "spes"
+	muzzle_flash = "muzzle_flash"
+	contraband = 4
+
+/obj/item/shipcomponent/mainweapon/gun_22/uses_ammo
+	name = "PEP-22L Ballistic System"
+	desc = "A peashooter attached to a kinetic podweapon, designed to fire 22 caliber rounds. It has an integral magazine that must be reloaded when empty."
+
+	uses_ammunition = 1
+	remaining_ammunition = 20
+
+/obj/item/shipcomponent/mainweapon/salvo_rockets
+	name = "Cerberus Salvo Rockets"
+	desc = "A three-rocket salvo launcher, created in mind for multi-purpose space combat. Usable only by small pods."
+	icon_state = "cerberus-salvo-rockets"
+	weapon_score = 1.25
+	power_used = 50
+	current_projectile = new/datum/projectile/bullet/homing/rocket/salvo
+	appearanceString = "pod_weapon_cerberus"
+	firerate = 10 SECONDS
+	shots_to_fire = 3
+	spread = 30
+	large_pod_compatible = FALSE
+	contraband = 10
 
 /obj/item/shipcomponent/mainweapon/laser_ass // hehhh
 	name = "Mk.4 Assault Laser"
 	weapon_score = 1.25
 	power_used = 300
 	firerate = 35
-	appearanceString = "pod_weapon_emitter"
+	appearanceString = "pod_weapon_assaultlaser"
 	current_projectile = new/datum/projectile/laser/asslaser
-	icon_state = "assult-laser"
+	icon_state = "assault-laser"
 	muzzle_flash = "muzzle_flash_laser"
+
+/obj/item/shipcomponent/mainweapon/hammer_railgun
+	name = "Hammerhead Railgun"
+	desc = "A powerful wall-piercing railgun designed for siege operations."
+	firerate = 5 SECONDS
+	power_used = 100
+	current_projectile = new/datum/projectile/bullet/hammer_railgun
+	weapon_score = 1.5
+	appearanceString = "pod_weapon_railgun"
+	icon_state = "hammer-railgun"
+	muzzle_flash = "muzzle_flash_launch"
+	contraband = 8
 
 /obj/item/shipcomponent/mainweapon/rockdrills
 	name = "Rock Drilling Rig"
@@ -226,7 +376,7 @@
 	power_used = 180
 	weapon_score = 1.25
 	current_projectile = new/datum/projectile/disruptor/high
-	appearanceString = "pod_weapon_cbeam_off"
+	appearanceString = "pod_weapon_h_disrupter"
 	firerate = 25
 	icon_state = "disruptor-h"
 
@@ -239,10 +389,11 @@
 	remaining_ammunition = 14
 
 	weapon_score = 1.5
-	appearanceString = "pod_weapon_bfg"
+	appearanceString = "pod_weapon_grenadelauncher"
 	firerate = 100
 	icon_state = "grenade-launcher"
 	muzzle_flash = "muzzle_flash_launch"
+	contraband = 10
 
 	lower_ammo
 		remaining_ammunition = 6
@@ -269,9 +420,9 @@
 			dat +="<B>Weapon Mode:</B><BR>"
 			if(mode == 0)
 				dat+="Heat Beam<BR>"
-				dat+="<A href='?src=\ref[src];death=1'>Death Ray</A><BR>"
+				dat+="<A href='byond://?src=\ref[src];death=1'>Death Ray</A><BR>"
 			else
-				dat+="<A href='?src=\ref[src];heat=1'>Heat Beam</A><BR>"
+				dat+="<A href='byond://?src=\ref[src];heat=1'>Heat Beam</A><BR>"
 				dat+="Death Ray<BR>"
 
 		else
@@ -302,6 +453,7 @@
 	name = "Industrial Utility Arms"
 	desc = "A pair of robotic arms equipped with metalfoam nozzles and cutter blades."
 	current_projectile = new/datum/projectile/laser/drill/cutter
+	appearanceString = "pod_weapon_utilarms"
 	firerate = 60
 	var/mode = 0
 	icon_state = "util-arms"
@@ -315,6 +467,7 @@
 			if(0)
 				if(ON_COOLDOWN(src, "fire", firerate))
 					return
+				EXTEND_COOLDOWN(src, "weapon_swap_cd", 10 SECONDS)
 				var/obj/decal/D = new/obj/decal(ship.loc)
 				D.set_dir(ship.dir)
 				if (shot_dir_override > 1)
@@ -354,9 +507,9 @@
 			dat +="<B>Weapon Mode:</B><BR>"
 			if(mode == 0)
 				dat+="Metalfoam Constructor Nozzles<BR>"
-				dat+="<A href='?src=\ref[src];cutter=1'>Switch to Cutter Blades</A><BR>"
+				dat+="<A href='byond://?src=\ref[src];cutter=1'>Switch to Cutter Blades</A><BR>"
 			else
-				dat+="<A href='?src=\ref[src];foam=1'>Switch to Foam Nozzles</A><BR>"
+				dat+="<A href='byond://?src=\ref[src];foam=1'>Switch to Foam Nozzles</A><BR>"
 				dat+="Industrial Cutter Blades<BR>"
 
 		else
@@ -408,6 +561,7 @@
 #define LOAD_SUCCESS 2
 
 TYPEINFO(/obj/item/shipcomponent/mainweapon/constructor)
+	analyser_flags = parent_type::analyser_flags | ANALYSER_ELECTRONIC
 	mats = list("metal_superdense" = 50, "claretine" = 20, "electrum" = 10)
 
 /obj/item/shipcomponent/mainweapon/constructor
@@ -465,10 +619,7 @@ TYPEINFO(/obj/item/shipcomponent/mainweapon/constructor)
 			if(EFIF_MODE_FLOORS to EFIF_MODE_WALLS)
 				if(ON_COOLDOWN(src, "fire", firerate))
 					return
-				if(src.mode != EFIF_MODE_R_FLOORS && ship.z == Z_LEVEL_STATION) //antigrief
-					boutput(user,SPAN_ALERT("The construction system isn't cleared to operate in this mode within this sector."))
-					src.sadbuzz()
-					return
+				EXTEND_COOLDOWN(src, "weapon_swap_cd", 10 SECONDS)
 				if(length(src.active_fields) >= 1)
 					return
 				if(!src.check_sheets())
@@ -488,6 +639,7 @@ TYPEINFO(/obj/item/shipcomponent/mainweapon/constructor)
 			if(EFIF_MODE_REPAIR)
 				if(ON_COOLDOWN(src, "fire", firerate))
 					return
+				EXTEND_COOLDOWN(src, "weapon_swap_cd", 10 SECONDS)
 				if(length(src.active_fields) >= 1)
 					return
 
@@ -756,37 +908,37 @@ TYPEINFO(/obj/item/shipcomponent/mainweapon/constructor)
 			switch(mode)
 				if(EFIF_MODE_FLOORS)
 					dat+="<B>Floors</B><BR>"
-					dat+="<A href='?src=\ref[src];r_floors=1'>Switch to Reinforced Floors</A><BR>"
-					dat+="<A href='?src=\ref[src];walls=1'>Switch to Walls</A><BR>"
-					dat+="<A href='?src=\ref[src];repair=1'>Switch to Repair</A><BR>"
-					dat+="<A href='?src=\ref[src];cutter=1'>Switch to Drilling</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];r_floors=1'>Switch to Reinforced Floors</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];walls=1'>Switch to Walls</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];repair=1'>Switch to Repair</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];cutter=1'>Switch to Drilling</A><BR>"
 				if(EFIF_MODE_R_FLOORS)
-					dat+="<A href='?src=\ref[src];floors=1'>Switch to Floors</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];floors=1'>Switch to Floors</A><BR>"
 					dat+="<B>Reinforced Floors</B><BR>"
-					dat+="<A href='?src=\ref[src];walls=1'>Switch to Walls</A><BR>"
-					dat+="<A href='?src=\ref[src];repair=1'>Switch to Repair</A><BR>"
-					dat+="<A href='?src=\ref[src];cutter=1'>Switch to Drilling</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];walls=1'>Switch to Walls</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];repair=1'>Switch to Repair</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];cutter=1'>Switch to Drilling</A><BR>"
 				if(EFIF_MODE_WALLS)
-					dat+="<A href='?src=\ref[src];floors=1'>Switch to Floors</A><BR>"
-					dat+="<A href='?src=\ref[src];r_floors=1'>Switch to Reinforced Floors</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];floors=1'>Switch to Floors</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];r_floors=1'>Switch to Reinforced Floors</A><BR>"
 					dat+="<B>Walls</B><BR>"
-					dat+="<A href='?src=\ref[src];repair=1'>Switch to Repair</A><BR>"
-					dat+="<A href='?src=\ref[src];cutter=1'>Switch to Drilling</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];repair=1'>Switch to Repair</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];cutter=1'>Switch to Drilling</A><BR>"
 				if(EFIF_MODE_REPAIR)
-					dat+="<A href='?src=\ref[src];floors=1'>Switch to Floors</A><BR>"
-					dat+="<A href='?src=\ref[src];r_floors=1'>Switch to Reinforced Floors</A><BR>"
-					dat+="<A href='?src=\ref[src];walls=1'>Switch to Walls</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];floors=1'>Switch to Floors</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];r_floors=1'>Switch to Reinforced Floors</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];walls=1'>Switch to Walls</A><BR>"
 					dat+="<B>Repair</B><BR>"
-					dat+="<A href='?src=\ref[src];cutter=1'>Switch to Drilling</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];cutter=1'>Switch to Drilling</A><BR>"
 				else
-					dat+="<A href='?src=\ref[src];floors=1'>Switch to Floors</A><BR>"
-					dat+="<A href='?src=\ref[src];r_floors=1'>Switch to Reinforced Floors</A><BR>"
-					dat+="<A href='?src=\ref[src];walls=1'>Switch to Walls</A><BR>"
-					dat+="<A href='?src=\ref[src];repair=1'>Switch to Repair</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];floors=1'>Switch to Floors</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];r_floors=1'>Switch to Reinforced Floors</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];walls=1'>Switch to Walls</A><BR>"
+					dat+="<A href='byond://?src=\ref[src];repair=1'>Switch to Repair</A><BR>"
 					dat+="<B>Drilling</B><BR>"
 			dat+="<BR>"
-			dat+="Wide Field Mode <B>[src.wide_field ? "Active" : "Inactive"]</B> <A href='?src=\ref[src];wide_field=1'>(Toggle)</A><BR>"
-			dat+="[src.steel_sheets?.amount] of [src.max_sheets] Steel Sheets Loaded <A href='?src=\ref[src];load=1'>(Load)</A><BR>"
+			dat+="Wide Field Mode <B>[src.wide_field ? "Active" : "Inactive"]</B> <A href='byond://?src=\ref[src];wide_field=1'>(Toggle)</A><BR>"
+			dat+="[src.steel_sheets?.amount] of [src.max_sheets] Steel Sheets Loaded <A href='byond://?src=\ref[src];load=1'>(Load)</A><BR>"
 
 		else
 			dat += {"<B><span style=\"color:red\">SYSTEM OFFLINE</span></B>"}
@@ -1004,6 +1156,7 @@ TYPEINFO(/obj/item/shipcomponent/mainweapon/constructor)
 	desc = "An unfinished pod weapon, the blueprints for which have been plundered from a raid on a now-destroyed Syndicate base. Requires a unique power source to function."
 	current_projectile = new/datum/projectile/laser/drill/cutter
 	firerate = 100
+	contraband = 100
 	var/increment
 	var/pod_is_large = FALSE
 	var/core_inserted = FALSE
@@ -1013,6 +1166,7 @@ TYPEINFO(/obj/item/shipcomponent/mainweapon/constructor)
 	Fire(var/mob/user,var/shot_dir_override = -1)
 		if(ON_COOLDOWN(src, "fire", firerate))
 			return
+		EXTEND_COOLDOWN(src, "weapon_swap_cd", 10 SECONDS)
 		if(!core_inserted)
 			boutput(ship.pilot, SPAN_ALERT("<B>The weapon requires a unique power source to function!</B>"))
 			return
@@ -1028,12 +1182,12 @@ TYPEINFO(/obj/item/shipcomponent/mainweapon/constructor)
 		ship.vis_contents += purge
 		if(ship.capacity != 1 && !istype(/obj/machinery/vehicle/miniputt, ship) && !istype(/obj/machinery/vehicle/recon, ship) && !istype(/obj/machinery/vehicle/cargo, ship))
 			pod_is_large = TRUE
-			flick("SPS_o_large", purge)
+			FLICK("SPS_o_large", purge)
 			purge.pixel_x -= 128
 			purge.pixel_y -= 128
 		else
 			pod_is_large = FALSE
-			flick("SPS_o_small", purge)
+			FLICK("SPS_o_small", purge)
 			purge.pixel_x -= 144
 			purge.pixel_y -= 144
 
@@ -1090,7 +1244,7 @@ TYPEINFO(/obj/item/shipcomponent/mainweapon/constructor)
 			user.put_in_hand_or_drop(new /obj/item/sword_core)
 			user.show_message(SPAN_NOTICE("You remove the SWORD core from the Syndicate Purge System!"), 1)
 			desc = "After a delay, fires a destructive beam capable of penetrating walls. The core is missing."
-			tooltip_rebuild = 1
+			tooltip_rebuild = TRUE
 			return
 		else if ((istype(W,/obj/item/sword_core) && !core_inserted))
 			core_inserted = TRUE
@@ -1098,14 +1252,14 @@ TYPEINFO(/obj/item/shipcomponent/mainweapon/constructor)
 			set_icon_state("SPS")
 			user.show_message(SPAN_NOTICE("You insert the SWORD core into the Syndicate Purge System!"), 1)
 			desc = "After a delay, fires a destructive beam capable of penetrating walls. The core is installed."
-			tooltip_rebuild = 1
+			tooltip_rebuild = TRUE
 			return
 
 	proc/purge_sps(var/point_x, var/point_y)
 		for (var/mob/M in locate(point_x,point_y,ship.loc.z))
 			random_burn_damage(M, 60)
 			M.changeStatus("knockdown", 2 SECOND)
-			INVOKE_ASYNC(M, TYPE_PROC_REF(/mob, emote), "scream")
+			INVOKE_ASYNC(M, TYPE_PROC_REF(/atom, emote), "scream")
 			playsound(M.loc, 'sound/impact_sounds/burn_sizzle.ogg', 70, 1)
 		var/turf/simulated/T = locate(point_x,point_y,ship.loc.z)
 		if(T && prob(100 - (10 * increment)))
@@ -1125,6 +1279,13 @@ TYPEINFO(/obj/item/shipcomponent/mainweapon/constructor)
 	dissipation_rate = 1
 	dissipation_delay = 14
 	projectile_speed = 42
+
+/datum/projectile/laser/light/pod/burst
+	damage = 25
+	shot_delay = 0.2 SECONDS
+
+/datum/projectile/laser/light/pod/support_gunner
+	damage = 5
 
 /datum/projectile/disruptor
 	impact_range = 4

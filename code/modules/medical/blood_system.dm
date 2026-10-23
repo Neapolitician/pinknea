@@ -195,7 +195,7 @@ this is already used where it needs to be used, you can probably ignore it.
 
 
 	if (H.reagents)
-		var/anticoag_amt = H.reagents.get_reagent_amount("heparin")
+		var/anticoag_amt = H.reagents.get_reagent_amount("heparin") + H.reagents.get_reagent_amount("acetylsalicylic_acid")/2
 		if (anticoag_amt > 20) //you blood fall out
 			bleed_level += 3
 		else if (anticoag_amt > 10)
@@ -288,7 +288,7 @@ this is already used where it needs to be used, you can probably ignore it.
 
 	if (repair_chance < 100) // if it's already 100 we don't need to go through all the crap down here
 		if (H.reagents)
-			var/anticoag_amt = H.reagents.get_reagent_amount("heparin")
+			var/anticoag_amt = H.reagents.get_reagent_amount("heparin") + H.reagents.get_reagent_amount("acetylsalicylic_acid")/2
 			if (anticoag_amt)
 				repair_chance -= clamp(anticoag_amt, 0, 10)
 
@@ -444,12 +444,12 @@ this is already used where it needs to be used, you can probably ignore it.
 				M.blood_volume = 0
 				//BLOOD_DEBUG("[H]'s blood volume dropped below 0 and was reset to 0")
 
+		if (B.reagents && M.reagents?.total_volume)
+			//BLOOD_DEBUG("[H] transfers reagents to blood decal [log_reagents(H)]")
+			M.reagents.trans_to(B, (reagents_to_transfer))
 		B.add_volume(blood_color_to_pass, M.blood_id, blood_to_transfer, vis_amount, blood_reagent_data = M.get_blood_bioholder())
 		//BLOOD_DEBUG("[H] adds volume to existing blood decal")
 
-		if (B.reagents && M.reagents?.total_volume)
-			//BLOOD_DEBUG("[H] transfers reagents to blood decal [log_reagents(H)]")
-			M.reagents.trans_to(B, (num_amount - blood_to_transfer))
 
 /* ====================================== */
 /* ---------- transfer_blood() ---------- */

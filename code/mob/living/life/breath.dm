@@ -66,16 +66,27 @@
 		var/datum/organ_status/lung/status_updates = new
 
 		var/atom/underwater = 0
+		var/bubble_breathing = FALSE
 		if (isturf(owner.loc))
 			var/turf/T = owner.loc
 			if (istype(T, /turf/space/fluid))
-				underwater = T
+				//this is potentially slow but I think still better than forcing bubbles to register and unregister from turfs
+				var/obj/bubble/bubble = locate() in T
+				if (bubble && bubble.scale >= 0.4)
+					environment = bubble.air_contents
+					bubble_breathing = TRUE
+				else
+					underwater = T
 			else if (T.active_liquid)
 				var/obj/fluid/F = T.active_liquid
 
 				var/depth_to_breathe_from = length(depth_levels)
 				if (owner.lying)
 					depth_to_breathe_from = depth_levels.len-1
+				if (T.get_gforce_current() <= GFORCE_TRACTION_PARTIAL)
+					depth_to_breathe_from = depth_levels.len-1
+					if (owner.lying) // you can try to crawl under zero-g liquids :)
+						depth_to_breathe_from = depth_levels.len
 
 				if (F.amt >= depth_levels[depth_to_breathe_from])
 					underwater = F
@@ -105,6 +116,9 @@
 				var/obj/fluid/F = new // used for underwater breathing check
 				F.reagents = owner.loc.reagents
 				underwater = F
+		else if (istype(owner.loc, /mob/living/critter))
+			src.update_breath_hud(status_updates)
+			return
 
 		//if (istype(loc, /obj/machinery/clonepod)) return
 
@@ -128,6 +142,14 @@
 			if (owner.get_oxygen_deprivation())
 				owner.take_oxygen_deprivation(-50 * mult)
 			return
+
+#ifdef UNDERWATER_MAP
+		if (!underwater && human_owner?.mutantrace?.aquatic && isturf(owner.loc))
+			var/turf/aquatic_turf = owner.loc
+			if (aquatic_turf.turf_flags & FLUID_MOVE) // asteroid floors on underwater maps are submerged
+				src.update_breath_hud(status_updates)
+				return
+#endif
 
 		if (underwater)
 			if (human_owner?.mutantrace && human_owner?.mutantrace.aquatic)
@@ -173,8 +195,7 @@
 						breath = location_as_object.handle_internal_lifeform(owner, BREATH_VOLUME, mult)
 					else if (isturf(owner.loc) || ismob(owner.loc))
 						var/breath_moles = (TOTAL_MOLES(environment) * BREATH_PERCENTAGE * mult)
-						var/turf/T = get_turf(owner)
-						breath = T?.remove_air(breath_moles)
+						breath = environment?.remove(breath_moles)
 
 				else //Still give containing object the chance to interact
 					underwater = 0 // internals override underwater state
@@ -183,10 +204,13 @@
 						location_as_object.handle_internal_lifeform(owner, 0, mult)
 
 		breath?.volume = BREATH_VOLUME * mult
-		handle_breath(breath, underwater, mult = mult)
+		var/success = handle_breath(breath, underwater, mult = mult)
 
-		if (breath)
-			owner.loc.assume_air(breath)
+		if (breath && success) //only breathe out gas when we're not drowing
+			if (bubble_breathing) //we don't want to spawn more bubbles if we're breathing from a bubble
+				environment.merge(breath)
+			else
+				owner.loc.assume_air(breath)
 
 
 	proc/get_breath_grabbed_by(volume_needed)
@@ -198,10 +222,20 @@
 
 	proc/get_breath_from_internal(volume_needed)
 		if (human_owner?.internal)
-			if (!(human_owner.internal in owner.contents))
+			if (!((human_owner.internal in owner.contents) || (human_owner.internal in human_owner.wear_mask)))
 				human_owner?.internal = null
 			if (!human_owner?.wear_mask || !(human_owner?.wear_mask.c_flags & MASKINTERNALS) )
 				human_owner?.internal = null
+			if (istype(human_owner.wear_mask, /obj/item/clothing/mask/medical))
+
+				var/atom/A = human_owner.loc
+				var/datum/gas_mixture/atmosphere = A.return_air()
+				// medical masks don't work in low-atmos enviornments
+				if (MIXTURE_PRESSURE(atmosphere) < ONE_ATMOSPHERE * 0.5)
+					human_owner.internal = null
+				// medical masks automatically shut off if not enough pressure remaining
+				if (MIXTURE_PRESSURE(human_owner.internal.air_contents) < human_owner.internal.distribute_pressure)
+					human_owner.internal = null
 			if (human_owner?.internal)
 				if (human_owner?.internals)
 					human_owner?.internals.icon_state = "internal1"

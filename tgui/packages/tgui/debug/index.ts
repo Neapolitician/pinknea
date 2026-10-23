@@ -1,10 +1,10 @@
 /**
  * @file
- * @copyright 2020 Aleksej Komarov
+ * @copyright 2025 Aleksej Komarov & ZeWaka
  * @license MIT
  */
 
-export { useDebug } from './hooks';
+// This file is replaced by index-production.ts in production builds by NormalModuleReplacementPlugin
+
 export { KitchenSink } from './KitchenSink';
-export { debugMiddleware, relayMiddleware } from './middleware';
-export { debugReducer } from './reducer';
+export { setDebugHotKeys } from './use-debug';

@@ -1,10 +1,11 @@
-/datum/hud/shell
+/datum/hud/silicon/shell
 	var/atom/movable/screen/hud/tool1
 	var/atom/movable/screen/hud/tool2
 	var/atom/movable/screen/hud/tool3
 	var/atom/movable/screen/hud/charge
 	var/atom/movable/screen/hud/intent
 	var/atom/movable/screen/hud/pulling
+	var/atom/movable/screen/hud/laws
 	var/atom/movable/screen/hud/eyecam
 
 	var/list/statusUiElements = list() //Assoc. List  STATUS EFFECT INSTANCE : UI ELEMENT add_screen(atom/movable/screen/S). Used to hold the ui elements since they shouldnt be on the status effects themselves.
@@ -27,6 +28,9 @@
 		create_screen("", "", 'icons/mob/hud_common.dmi', "hotbar_side", "CENTER+5:16, SOUTH+1", HUD_LAYER, SOUTHEAST)
 		create_screen("", "", 'icons/mob/hud_common.dmi', "hotbar_side", "CENTER+5:16, SOUTH", HUD_LAYER, WEST)
 
+		laws = create_screen("laws", "Show Laws", 'icons/mob/hud_ai.dmi', "laws", "WEST, NORTH+0.5", HUD_LAYER)
+		laws.underlays += "button"
+
 		tool1 = create_screen("tool1", "Tool 1", icon_hud, "mod10", "CENTER-3:16, SOUTH", HUD_LAYER+1)
 		tool2 = create_screen("tool2", "Tool 2", icon_hud, "mod20", "CENTER-2:16, SOUTH", HUD_LAYER+1)
 		tool3 = create_screen("tool3", "Tool 3", icon_hud, "mod30", "CENTER-1:16, SOUTH", HUD_LAYER+1)
@@ -45,6 +49,7 @@
 		update_active_tool()
 		update_tools()
 		update_tool_selector()
+		update_health()
 
 	disposing()
 		qdel(src.tool1)
@@ -116,6 +121,8 @@
 						to_pull.pull(master)
 			if ("eyecam")
 				master.become_eye()
+			if ("laws")
+				master.interact_laws()
 
 	proc
 		update_charge()
@@ -256,7 +263,7 @@
 
 /mob/living/silicon/hivebot
 	updateStatusUi()
-		if(src.hud && istype(src.hud, /datum/hud/shell))
-			var/datum/hud/shell/H = src.hud
+		if(src.hud && istype(src.hud, /datum/hud/silicon/shell))
+			var/datum/hud/silicon/shell/H = src.hud
 			H.update_status_effects()
 		return

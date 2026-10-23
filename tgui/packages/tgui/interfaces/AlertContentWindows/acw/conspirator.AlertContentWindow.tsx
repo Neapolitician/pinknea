@@ -4,12 +4,13 @@
  * @author garash2k
  * @license ISC
  */
-import { resource } from '../../../goonstation/cdn';
+import { useResource } from '../../../goonstation/cdn';
 import { AlertContentWindow } from '../types';
 
-export const acw: AlertContentWindow = {
-  title: 'Conspiracy Guidelines',
-  content: (
+const ConspiratorContentWindow = () => {
+  const resource = useResource();
+
+  return (
     <div className="traitor-tips">
       <h1 className="center">You are a conspirator!</h1>
       <img
@@ -43,5 +44,10 @@ export const acw: AlertContentWindow = {
         <a href="https://wiki.ss13.co/index.php?search=Conspirator">the wiki</a>
       </p>
     </div>
-  ),
+  );
+};
+
+export const acw: AlertContentWindow = {
+  title: 'Conspiracy Guidelines',
+  component: ConspiratorContentWindow,
 };

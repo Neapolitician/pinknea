@@ -15,7 +15,7 @@
 /mob/proc/do_help(var/mob/living/M)
 	if (!istype(M))
 		return
-	src.lastattacked = M
+	src.lastattacked = get_weakref(M)
 	if (src != M && M.getStatusDuration("burning")) //help others put out fires!!
 		src.help_put_out_fire(M)
 	else if (src == M && src.getStatusDuration("burning"))
@@ -53,7 +53,7 @@
 			if (src.is_heat_resistant())
 				boutput(H, SPAN_NOTICE("Being fire resistant protects you from the flames!"))
 			else
-				boutput(H, SPAN_NOTICE("Your [G] protect you from the flames!"))
+				boutput(H, SPAN_NOTICE("Your [G.name] protect you from the flames!"))
 		else
 			M.update_burning(-1.2)
 			H.TakeDamage(prob(50) ? "l_arm" : "r_arm", 0, rand(1,2))
@@ -108,6 +108,9 @@
 		else if(istype(src.wear_mask,/obj/item/clothing/mask/clown_hat))
 			var/obj/item/clothing/mask/clown_hat/mask = src.wear_mask
 			mask.honk_nose(src)
+		else if(istype(src.wear_mask,/obj/item/clothing/mask/clown_nose))
+			var/obj/item/clothing/mask/clown_nose/mask = src.wear_mask
+			mask.honk_nose(src)
 		else
 			var/item = src.get_random_equipped_thing_name()
 			if (item)
@@ -138,30 +141,8 @@
 		else
 			if (ishuman(target) && ishuman(src))
 				var/mob/living/carbon/human/Z = src
-				var/mob/living/carbon/human/X = target
-
-				if (Z.zone_sel && Z.zone_sel.selecting == "head")
-					var/obj/item/clothing/head/sunhat/hat = X.head
-					if(istype(hat) && hat.uses)
-						src.visible_message(SPAN_ALERT("[src] tries to pat [target] on the head, but gets shocked by [target]'s hat!"))
-						elecflash(target)
-
-						hat.uses = max(0, hat.uses - 1)
-						if (hat.uses < 1)
-							X.head.icon_state = splittext(hat.icon_state,"-")[1]
-							X.head.item_state = splittext(hat.item_state,"-")[1]
-							X.update_clothing()
-
-						if (hat.uses <= 0)
-							X.show_text("The sunhat is no longer electrically charged.", "red")
-						else
-							X.show_text("The stunhat has [hat.uses] charges left!", "red")
-
-
-						src.do_disorient(280, knockdown = 80, stunned = 40, disorient = 160)
-						src.stuttering = max(target.stuttering,30)
-					else
-						src.visible_message(SPAN_NOTICE("[src] gently pats [target] on the head."))
+				if (Z.zone_sel?.selecting == "head")
+					src.visible_message(SPAN_NOTICE("[src] gently pats [target] on the head."))
 					return
 
 			if (ismobcritter(target))
@@ -193,7 +174,7 @@
 		boutput(src, SPAN_ALERT("You're already doing CPR!"))
 		return
 
-	src.lastattacked = target
+	src.lastattacked = get_weakref(target)
 
 	actions.start(new /datum/action/bar/icon/CPR(target), src)
 
@@ -270,6 +251,11 @@
 	if (!target.canbegrabbed)
 		if (target.grabresistmessage)
 			target.visible_message(SPAN_COMBAT("<b>[src] tries to grab [target], [target.grabresistmessage]</B>"))
+		return
+
+	var/obj/item/target_weapon = target.equipped()
+	if (target_weapon?.chokehold?.affecting == src)
+		target.visible_message(SPAN_COMBAT(SPAN_BOLD("[src] scrabbles at [target]!")))
 		return
 
 	if (istype(H))
@@ -535,8 +521,8 @@
 		return 0
 
 	if (src.gloves.uses > 0)
-		src.lastattacked = target
-		target.lastattacker = src
+		src.lastattacked = get_weakref(target)
+		target.lastattacker = get_weakref(src)
 		target.lastattackertime = world.time
 		logTheThing(LOG_COMBAT, src, "touches [constructTarget(target,"combat")] with stun gloves at [log_loc(src)].")
 		target.add_fingerprint(src) // Some as the other 'empty hand' melee attacks (Convair880).
@@ -729,7 +715,7 @@
 		user.visible_message(SPAN_COMBAT("<b>[user]'s attack bounces off [target] uselessly!</B>"))
 		return
 
-	user.lastattacked = target
+	user.lastattacked = get_weakref(target)
 
 	var/damage = 0
 	var/send_flying = 0 // 1: a little bit | 2: across the room
@@ -747,7 +733,7 @@
 				BORG.compborg_lose_limb(BORG.part_head)
 			else
 				user.visible_message(SPAN_COMBAT("<b>[user] pounds on [BORG.name]'s head furiously!</B>"))
-				playsound(user.loc, 'sound/impact_sounds/Metal_Clang_3.ogg', 50, 1)
+				playsound(user.loc, 'sound/impact_sounds/Metal_Clang_1.ogg', 50, 1)
 				if (BORG.part_head.ropart_take_damage(rand(20,40),0) == 1)
 					BORG.compborg_lose_limb(BORG.part_head)
 				if (!BORG.anchored && prob(30))
@@ -756,12 +742,12 @@
 
 	else if (isAI(target))
 		user.visible_message(SPAN_COMBAT("<b>[user] [pick("wails", "pounds", "slams")] on [target]'s terminal furiously!</B>"))
-		playsound(user.loc, 'sound/impact_sounds/Metal_Clang_3.ogg', 50, 1)
+		playsound(user.loc, 'sound/impact_sounds/Metal_Clang_1.ogg', 50, 1)
 		damage = 10
 
 	else
 		user.visible_message(SPAN_COMBAT("<b>[user] smashes [target] furiously!</B>"))
-		playsound(user.loc, 'sound/impact_sounds/Metal_Clang_3.ogg', 50, 1)
+		playsound(user.loc, 'sound/impact_sounds/Metal_Clang_1.ogg', 50, 1)
 		damage = 10
 		if (!target.anchored && prob(30))
 			user.visible_message(SPAN_COMBAT("<b>...and sends [him_or_her(target)] flying!</B>"))
@@ -776,7 +762,7 @@
 		random_brute_damage(target, damage)
 		target.UpdateDamageIcon()
 
-	logTheThing(LOG_COMBAT, user, "punches [constructTarget(target,"combat")] at [log_loc(user)].")
+	logTheThing(LOG_COMBAT, user, "punches [constructTarget(target,"combat")] for [damage] damage at [log_loc(user)].")
 	return
 
 /////////////////////////////////////////////////////// attackResult datum ////////////////////////////////////////
@@ -901,7 +887,7 @@
 		if (!(suppress & SUPPRESS_LOGS))
 			if (!length(logs))
 				if (!istype(src, /datum/attackResults/disarm))
-					logs = list("punches [constructTarget(target,"combat")]")
+					logs = list("punches [constructTarget(target,"combat")] for [src.damage] damage")
 
 //Pod wars friendly fire check
 #if defined(MAP_OVERRIDE_POD_WARS)
@@ -973,10 +959,21 @@
 					target.changeStatus("knockdown", 2 SECONDS)
 					target.force_laydown_standup()
 					disarm_log += " shoving them down"
+					target.inertia_dir = get_dir(owner, target)
+					target.inertia_value = 1
+					target.update_traction(get_turf(target))
+					owner.inertia_dir = get_dir(target, owner)
+					owner.inertia_value = 1
+					owner.update_traction(get_turf(owner))
 				if ("shoved" in src.disarm_RNG_result)
+					target.inertia_value = 1
 					step_away(target, owner, 1)
 					target.OnMove(owner)
+					target.update_traction(get_turf(target))
 					disarm_log += " shoving them away"
+					owner.inertia_dir = get_dir(target, owner)
+					owner.inertia_value = 1
+					owner.update_traction(get_turf(owner))
 			else
 				target.deliver_move_trigger("bump")
 			logTheThing(LOG_COMBAT, owner, "disarms [constructTarget(target,"combat")][jointext(disarm_log, ", ")] at [log_loc(owner)].")
@@ -984,8 +981,8 @@
 #ifdef DATALOGGER
 			game_stats.Increment("violence")
 #endif
-			owner.lastattacked = target
-			target.lastattacker = owner
+			owner.lastattacked = get_weakref(target)
+			target.lastattacker = get_weakref(owner)
 			target.lastattackertime = world.time
 			target.add_fingerprint(owner)
 
@@ -1150,7 +1147,11 @@
 	SHOULD_CALL_PARENT(TRUE)
 	. = 0
 	//drunkards get a 2/5 chance of bonus damage
-	if (src.reagents && (src.reagents.get_reagent_amount("ethanol") >= 100) && prob(40))
+	var/alc_amt = src.reagents.get_reagent_amount("ethanol")
+	//no permanent boost for the alc immune
+	if (!isalcoholresistant(src))
+		alc_amt += GET_ATOM_PROPERTY(src, PROP_MOB_ALCOHOL_RESIST)
+	if (src.reagents && (alc_amt >= 100) && prob(40))
 		. += rand(3,5)
 		msgs.show_message_self(SPAN_ALERT("You drunkenly throw a brutal punch!"))
 	//wrestlers have a 2/3 chance of a big hit
@@ -1213,7 +1214,11 @@
 	return null
 
 /mob/living/check_attack_resistance(var/obj/item/I, var/mob/attacker)
-	if (reagents?.get_reagent_amount("ethanol") >= 100 && prob(40) && !I)
+	var/alc_amt = src.reagents.get_reagent_amount("ethanol")
+	//no permanent boost for the alc immune
+	if (!isalcoholresistant(src))
+		alc_amt += GET_ATOM_PROPERTY(src, PROP_MOB_ALCOHOL_RESIST)
+	if (alc_amt >= 100 && prob(40) && !I)
 		return SPAN_ALERT("You drunkenly shrug off the blow!")
 	return null
 

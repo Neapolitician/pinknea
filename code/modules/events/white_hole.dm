@@ -1,6 +1,6 @@
 #define VALID_WHITE_HOLE_LOCATIONS list("artlab", "teg", "flock", "chapel", "trench", "asteroid", \
 	"cafeteria", "singulo", "plasma", "nukies", "hell", "botany", "maint", "ai", "bridge", "clown", \
-	"medbay", "security", "cargo", "nuclear", "janitorial", "wizard")
+	"medbay", "security", "cargo", "nuclear", "janitorial", "wizard", "spacemas", "basketball")
 
 TYPEINFO(/datum/random_event/major/white_hole)
 	initialization_args = list(
@@ -88,7 +88,7 @@ TYPEINFO(/datum/random_event/major/white_hole)
 		var/obj/whitehole/whitehole = new (T, grow_duration, duration, source_location, TRUE)
 		whitehole.activity_modifier = activity_modifier
 		message_admins("White Hole anomaly with origin [whitehole.source_location] spawning in [log_loc(T)]")
-		message_ghosts("<b>\A [whitehole.source_location] white hole</b> is spawning at [log_loc(T, ghostjump=TRUE)].")
+		GHOST.MESSAGE.send("<b>\A [whitehole.source_location] white hole</b> is spawning at [GHOST.MESSAGE.format_loc(T)].")
 		logTheThing(LOG_ADMIN, usr, "Spawned a white hole anomaly with origin [whitehole.source_location] at [log_loc(T)]")
 		src.cleanup()
 
@@ -123,6 +123,10 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 	var/active_duration = 0
 	var/activity_modifier = 1.0 // multiplies how many objects spawn each "tick"
 	var/datum/light/light = null
+	//Interdiction properties
+	var/interdiction_hp = 50 ///How many cycles of successful interdiction are necessary
+	var/itdr_cost_base = 200 ///How many cell units an interdictor must expend to suppress a white hole, at baseline
+	var/itdr_cost_mult = 25 ///How many additional cell units are required for EACH missing interdiction HP
 
 	var/static/list/spawn_probs = list(
 		"artlab" = list(
@@ -146,7 +150,7 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			#endif
 		),
 		"teg" = list(
-			/obj/hotspot/gasfire = 90,
+			/atom/movable/hotspot/gasfire = 90,
 			"plasma" = 50,
 			"arcflash" = 30,
 			/obj/item/wrench/yellow = 10,
@@ -175,8 +179,8 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			/obj/item/deconstructor = 1,
 			/obj/item/raw_material/shard/glass = 5,
 			/obj/item/rcd = 0.5,
-			/obj/item/pipebomb/bomb/syndicate = 0.1,
-			/obj/item/pipebomb/bomb/engineering = 0.3,
+			/obj/item/assembly/timer_ignite_pipebomb/syndicate = 0.1,
+			/obj/item/assembly/timer_ignite_pipebomb/engineering = 0.3,
 			/mob/living/carbon/human/normal/engineer = 0.5,
 			/mob/living/carbon/human/normal/chiefengineer = 0.1,
 			/mob/living/carbon/human/npc/monkey/mr_rathen = 0.5,
@@ -231,13 +235,13 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			/obj/item/body_bag = 2,
 			/obj/item/reagent_containers/glass/bottle/formaldehyde = 1,
 			/obj/item/skull = 5,
-			/obj/item/skull/strange = 0.1,
-			/obj/item/skull/odd = 0.1,
-			/obj/item/skull/peculiar = 0.1,
-			/obj/item/skull/menacing = 0.1,
-			/obj/item/skull/crystal = 0.1,
-			/obj/item/skull/gold = 0.1,
-			/obj/item/skull/noface = 0.1,
+			/obj/item/skull/hunter = 0.1,
+			/obj/item/skull/changeling = 0.1,
+			/obj/item/skull/wizard = 0.1,
+			/obj/item/skull/vampire = 0.1,
+			/obj/item/skull/omnitraitor = 0.1,
+			/obj/item/skull/macho = 0.1,
+			/obj/item/skull/cluwne = 0.1,
 			/mob/living/carbon/human/normal/chaplain = 0.2,
 			/mob/living/critter/skeleton = 1,
 			/obj/item/gun/energy/ghost = 0.2,
@@ -385,7 +389,7 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 		),
 		"plasma" = list(
 			"plasma" = 100,
-			/obj/critter/spore = 3,
+			/mob/living/critter/plasmaspore = 3,
 			/obj/item/raw_material/shard/plasmacrystal = 1,
 			/obj/item/raw_material/plasmastone = 1,
 		),
@@ -417,10 +421,11 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			/obj/item/reagent_containers/food/snacks/donkpocket_w = 1,
 			/obj/bomb_decoy = 0.4,
 			/obj/machinery/nuclearbomb/event/micronuke = 0.05,
+			'sound/effects/first_reality.ogg' = 0.5,
 		),
 		"hell" = list(
 			"fireflash" = 15,
-			/obj/hotspot/gasfire = 10,
+			/atom/movable/hotspot/gasfire = 10,
 			/mob/living/critter/small_animal/crab/lava = 5,
 			/obj/submachine/slot_machine = 5,
 			#ifdef SECRETS_ENABLED
@@ -479,7 +484,7 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			/obj/item/weldingtool = 10,
 			/obj/item/device/radio = 10,
 			/obj/item/tank/air = 10,
-			/obj/item/tank/emergency_oxygen = 2,
+			/obj/item/tank/pocket/oxygen = 2,
 			/obj/item/extinguisher = 10,
 			/obj/item/clothing/mask/gas/emergency = 3,
 			/obj/burning_barrel = 2,
@@ -504,7 +509,7 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			#endif
 		),
 		"ai" = list(
-			/datum/projectile/laser/heavy/law_safe = 30,
+			/datum/projectile/laser/heavy/ai_turret = 30,
 			/datum/projectile/energy_bolt/robust = 30,
 			/obj/item/aiModule/random = 20,
 			/mob/living/silicon/hivebot/eyebot = 10,
@@ -548,7 +553,7 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			/obj/stool/chair/comfy = 5,
 			/mob/living/critter/small_animal/cat/jones = 5,
 			/obj/item/clothing/suit/bedsheet/captain = 2,
-			/obj/item/card/id/captains_spare = 0.1,
+			/obj/item/card/id/gold/captains_spare = 0.1,
 			/obj/item/currency/spacecash/small = 5,
 			/obj/item/stamp/hop = 1,
 			/obj/item/stamp/cap = 1,
@@ -662,7 +667,7 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			/obj/item/clothing/head/red = 4,
 			/obj/item/clothing/head/helmet/siren = 2,
 			/obj/machinery/flasher/portable = 1,
-			/obj/item/barrier = 1,
+			/obj/item/barrier/collapsible/security = 1,
 			/mob/living/carbon/human/npc/monkey/stirstir = 1,
 			/datum/projectile/energy_bolt = 3,
 			/datum/projectile/energy_bolt/burst = 3,
@@ -812,7 +817,7 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			/obj/item/clothing/head/apprentice = 1,
 			/obj/item/toy/plush/small/kitten/wizard = 1,
 			/obj/item/paper/Wizardry101 = 10,
-			/obj/item/paper/businesscard/cosmicacres = 2,
+			/obj/item/paper/image/businesscard/cosmicacres = 2,
 			/datum/projectile/fireball = 5,
 			/datum/projectile/special/homing/magicmissile/weak = 20,
 			/datum/projectile/special/homing/magicmissile = 15,
@@ -825,7 +830,58 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			/obj/item/clothing/gloves/ring/wizard/forcewall = 0.1,
 			/obj/item/enchantment_scroll = 0.5,
 			"wizard crystal" = 1
-		)
+		),
+		"spacemas" = list(
+			"present" = 25,
+			/obj/item/reagent_containers/food/snacks/breadloaf/fruit_cake = 4,
+			/obj/item/reagent_containers/food/snacks/breadslice/fruit_cake = 7,
+			/obj/item/reagent_containers/food/snacks/turkey = 5,
+			/mob/living/critter/small_animal/bird/turkey = 1,
+			/obj/item/reagent_containers/food/snacks/candy/candy_cane = 5,
+			/obj/item/reagent_containers/food/snacks/candy/nougat = 3,
+			/obj/item/reagent_containers/food/snacks/candy/negativeonebar = 3,
+			/obj/item/reagent_containers/food/snacks/candy/chocolate = 3,
+			/obj/item/reagent_containers/food/snacks/candy/pbcup = 2,
+			/obj/item/reagent_containers/food/snacks/candy/wrapped_candy/taffy/cherry = 2,
+			/obj/item/reagent_containers/food/snacks/candy/wrapped_candy/butterscotch = 1,
+			/obj/item/reagent_containers/food/drinks/eggnog = 5,
+			/obj/item/reagent_containers/food/drinks/bottle/soda/xmas = 5,
+			/obj/item/reagent_containers/food/snacks/plant/orange = 3,
+			/obj/item/reagent_containers/food/snacks/snowball = 15,
+			/obj/decal/wreath = 1,
+			/mob/living/critter/small_animal/bunny/hare = 1,
+			/obj/item/raw_material/char = 3,
+			/obj/critter/domestic_bee/reindeer = 1,
+			/obj/critter/domestic_bee/santa = 1,
+			/obj/item/material_piece/organic/wood = 3,
+			/obj/item/clothing/head/helmet/space/santahat = 3,
+			/obj/item/clothing/suit/space/santa = 2,
+#ifdef XMAS
+			/datum/figure_info/santa = 1,
+#endif
+			/datum/reagent/fooddrink/alcoholic/mulled_wine = 2,
+		),
+		"basketball" = list(
+			/obj/item/basketball = 15,
+			/obj/item/bballbasket = 4,
+			/obj/item/clothing/under/referee = 3,
+			/obj/item/clothing/under/jersey/red = 5,
+			/obj/item/clothing/under/jersey/blue = 5,
+			/obj/item/clothing/under/jersey/green = 4,
+			/obj/item/clothing/under/jersey/purple = 4,
+			/obj/item/clothing/under/jersey/black = 3,
+			/obj/item/clothing/shoes/white = 2,
+			/obj/newmeteor/basketball = 4,
+			/obj/item/trophy = 1,
+			/obj/item/instrument/whistle = 4,
+			/obj/item/instrument/bikehorn/airhorn = 3,
+			/obj/item/basketball/lethal = 0.3,
+			/obj/item/reagent_containers/food/snacks/hotdog = 3,
+			/obj/item/reagent_containers/food/drinks/energyshake = 3,
+			/obj/item/reagent_containers/pill/crank = 2,
+			/obj/item/reagent_containers/pill/methamphetamine = 4,
+			/mob/living/carbon/human/referee = 1
+		),
 	)
 
 	New(var/loc, grow_duration = 0, active_duration = null, source_location = null, triggered_by_event = FALSE)
@@ -865,11 +921,12 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			particleMaster.SpawnSystem(new /datum/particleSystem/whitehole_warning(src))
 
 		if(triggered_by_event)
-			var/turf/T = get_turf(src)
-			for (var/client/C in GET_NEARBY(/datum/spatial_hashmap/clients, T, 15))
+			for_clients_in_range(C, get_turf(src), 15)
 				boutput(C, SPAN_ALERT("The air grows light and thin. Something feels terribly wrong."))
 				shake_camera(C.mob, 5, 16)
+
 			playsound(src,'sound/effects/creaking_metal1.ogg',100,FALSE,5,-0.5)
+			SEND_GLOBAL_SIGNAL(COMSIG_GRAVITY_EVENT, GRAVITY_EVENT_DISRUPT, src.z)
 
 		processing_items |= src
 
@@ -908,24 +965,39 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 	proc/process()
 		var/time_since_start = TIME - start_time
 
+		//Track interdiction this cycle for visual "force feedback"
+		var/interdicted_this_cycle = FALSE
+
 		if(state == "dying")
 			qdel(src)
 
 		if(triggered_by_event)
-			//spatial interdictor: can't stop the white hole, but it can mitigate it
-			//consumes 500 units of charge (250,000 joules) to reduce white hole duration
+			//spatial interdictor: attempt to suppress white hole uncollapse, with great difficulty.
+			//current tuning is that 50 operational cycles will entirely inhibit uncollapse; base cost of 200 cell units a cycle,
+			//+25 per stabilization (up to ~1400 units a cycle at max). approx 41k cell units consumed overall
+			var/interdict_cost = src.itdr_cost_base
 			for_by_tcl(IX, /obj/machinery/interdictor)
-				if (IX.expend_interdict(500, src))
-					if(prob(20))
+				interdict_cost = src.itdr_cost_base + ((initial(src.interdiction_hp) - src.interdiction_hp) * src.itdr_cost_mult)
+				if (IX.expend_interdict(interdict_cost, src))
+					interdicted_this_cycle = TRUE
+					if(src.interdiction_hp >= initial(src.interdiction_hp))
 						playsound(IX,'sound/machines/alarm_a.ogg',20,FALSE,5,-1.5)
 						IX.visible_message(SPAN_ALERT("<b>[IX] emits an anti-gravitational anomaly warning!</b>"))
-					if(state != "active")
+					if(src.state != "active")
 						grow_duration += 4 SECOND
+						src.interdiction_hp--
+						if(src.interdiction_hp <= 0)
+							time_since_start = (grow_duration + active_duration) * 2
+							src.state = "dying"
+							break
 					else
 						active_duration -= 1 SECOND
 
 		if(time_since_start < grow_duration)
 			var/scale = 32 / 160 + (160 - 32) / 160 * clamp(((time_since_start + 3 SECONDS) - grow_duration / 3) / (grow_duration * 2 / 3), 0, 1)
+			if(interdicted_this_cycle) //visually depict the "pinch" on a white hole being interdicted
+				var/scale_adjustor = 0.025 * clamp(src.interdiction_hp,1,40)
+				scale = clamp(scale*scale_adjustor, 0, 1)
 			animate(src, transform = matrix(scale, MATRIX_SCALE), time = 3 SECONDS, loop = 0, easing = LINEAR_EASING)
 
 		if(time_since_start < grow_duration / 3)
@@ -953,28 +1025,29 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			state = "dying"
 			playsound(src, 'sound/machines/singulo_start.ogg', 90, FALSE, 5, -2)
 
-		// push or throw things away from the white hole
-		for (var/atom/movable/X in range(7,src))
-			if (istype(X, /obj/structure/girder) && prob(40)) //mess up girders too
-				X.ex_act(3)
-			if (X.event_handler_flags & IMMUNE_SINGULARITY || X.anchored)
-				continue
+		if(state != "dying")
+			// push or throw things away from the white hole
+			for (var/atom/movable/X in range(7,src))
+				if (istype(X, /obj/structure/girder) && prob(40)) //mess up girders too
+					X.ex_act(3)
+				if (X.event_handler_flags & IMMUNE_SINGULARITY || X.anchored)
+					continue
 
-			if(prob(30))
-				continue
-			else if(prob(50))
-				step_away(X, src)
-			else
-				X.throw_at( \
-					locate_throw_target(X), \
-					rand(1, 6), \
-					randfloat(1, 3), \
-					bonus_throwforce = 50 / (1 + GET_DIST(X, src)) \
-				)
+				if(prob(30))
+					continue
+				else if(prob(50))
+					step_away(X, src)
+				else
+					X.throw_at( \
+						locate_throw_target(X), \
+						rand(1, 6), \
+						randfloat(1, 3), \
+						bonus_throwforce = 50 / (1 + GET_DIST(X, src)) \
+					)
 
-		for (var/turf/simulated/wall/wall in range(1, src)) //make it a little harder to wall them off
-			wall.ex_act(3)
-			break //just smack one wall at a time
+			for (var/turf/simulated/wall/wall in range(1, src)) //make it a little harder to wall them off
+				wall.ex_act(3)
+				break //just smack one wall at a time
 
 		var/time_interval = 3 SECONDS
 		var/spew_count = round(randfloat(1, 15 * src.activity_modifier))
@@ -1004,9 +1077,11 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 
 		// if we roll hotspot or plasma in an "inner" call (for example for flockification or deep frying)
 		// we get one reroll to get something else
-		if((spawn_type in list(/obj/hotspot/gasfire, "plasma")) && source_location != src.source_location)
+		if((spawn_type in list(/atom/movable/hotspot/gasfire, "plasma")) && source_location != src.source_location)
 			spawn_type = weighted_pick(src.spawn_probs[source_location])
-
+		if (isresource(spawn_type)) //assume it's a sound because it doesn't make sense to shove an icon in here
+			playsound(src.loc, spawn_type, 80, FALSE)
+			return src.generate_thing(source_location) //re-roll something else so we don't return null
 		if(ispath(spawn_type, /atom/movable))
 			. = new spawn_type(src.loc)
 		else if(ispath(spawn_type, /datum/projectile))
@@ -1165,6 +1240,13 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 			if ("wizard crystal")
 				spawn_type = pick(concrete_typesof(/obj/item/wizard_crystal))
 				. = new spawn_type(src.loc)
+			if ("present")
+				var/atom/movable/thing = generate_thing(pick(valid_locations))
+				if (istype(thing, /obj/projectile))
+					qdel(thing)
+					. = new /obj/item/a_gift/festive(src.loc)
+				else
+					. = thing?.gift_wrap(xmas_style = TRUE)
 			else
 				CRASH("Unknown spawn type: [spawn_type]")
 
@@ -1199,8 +1281,8 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 								H.say(phrase_log.random_phrase("say"))
 							else
 								H.emote("me", TRUE, phrase_log.random_phrase("emote"))
-		else if(istype(., /obj/hotspot/gasfire))
-			var/obj/hotspot/gasfire/hotspot = .
+		else if(istype(., /atom/movable/hotspot/gasfire))
+			var/atom/movable/hotspot/gasfire/hotspot = .
 			hotspot.temperature = rand(FIRE_MINIMUM_TEMPERATURE_TO_EXIST, 6000)
 			hotspot.set_real_color()
 			SPAWN(rand(10 SECONDS, 2 MINUTES))
@@ -1326,8 +1408,7 @@ ADMIN_INTERACT_PROCS(/obj/whitehole, proc/admin_activate)
 		var/turf/T = locate_throw_target(thing)
 		if(isnull(T))
 			return
-		// TODO make the thing pass through things for first few tiles
-		thing.throw_at(T, throw_range, throw_speed, allow_anchored=TRUE, bonus_throwforce=30)
+		thing.throw_at(T, throw_range, throw_speed, allow_anchored=TRUE, bonus_throwforce=30, throw_type=THROW_PHASE)
 
 	disposing()
 		if(src.light)

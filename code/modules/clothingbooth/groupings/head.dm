@@ -172,6 +172,28 @@
 		/datum/clothingbooth_grouping_tag/formality/casual,
 	)
 
+/datum/clothingbooth_grouping/headband
+	name = "Headband"
+	item_paths = list(
+		/datum/clothingbooth_item/head/headband/basic/black,
+		/datum/clothingbooth_item/head/headband/basic/shinyblack,
+		/datum/clothingbooth_item/head/headband/basic/gold,
+		/datum/clothingbooth_item/head/headband/basic/green,
+		/datum/clothingbooth_item/head/headband/basic/gray,
+		/datum/clothingbooth_item/head/headband/basic/mint,
+		/datum/clothingbooth_item/head/headband/basic/navy,
+		/datum/clothingbooth_item/head/headband/basic/blue,
+		/datum/clothingbooth_item/head/headband/basic/pink,
+		/datum/clothingbooth_item/head/headband/basic/purple,
+		/datum/clothingbooth_item/head/headband/basic/red,
+		/datum/clothingbooth_item/head/headband/basic/white,
+		/datum/clothingbooth_item/head/headband/basic/cream,
+		/datum/clothingbooth_item/head/headband/basic/brown,
+	)
+	grouping_tags = list(
+		/datum/clothingbooth_grouping_tag/formality/casual,
+	)
+
 /datum/clothingbooth_grouping/maid_headwear
 	item_paths = list(/datum/clothingbooth_item/head/maid_headwear)
 	grouping_tags = list(
@@ -260,4 +282,63 @@
 	grouping_tags = list(
 		/datum/clothingbooth_grouping_tag/formality/casual,
 		/datum/clothingbooth_grouping_tag/season/winter,
+	)
+/datum/clothingbooth_grouping/flatcap
+	item_paths = list(/datum/clothingbooth_item/head/flatcap)
+
+/datum/clothingbooth_grouping/hijab
+	name = "Hijab"
+	item_paths = list(
+		/datum/clothingbooth_item/head/hijab/black,
+		/datum/clothingbooth_item/head/hijab/darkblue,
+		/datum/clothingbooth_item/head/hijab/lightblue,
+		/datum/clothingbooth_item/head/hijab/green,
+		/datum/clothingbooth_item/head/hijab/yellow,
+		/datum/clothingbooth_item/head/hijab/orange,
+		/datum/clothingbooth_item/head/hijab/brown,
+		/datum/clothingbooth_item/head/hijab/red,
+		/datum/clothingbooth_item/head/hijab/pink,
+		/datum/clothingbooth_item/head/hijab/purple,
+		/datum/clothingbooth_item/head/hijab/white,
+		/datum/clothingbooth_item/head/hijab/flower,
+		/datum/clothingbooth_item/head/hijab/zigzag,
+	)
+	grouping_tags = list(
+		/datum/clothingbooth_grouping_tag/formality/casual,
+	)
+
+/datum/clothingbooth_grouping/headscarf
+	name = "Headscarf"
+	item_paths = list(
+		/datum/clothingbooth_item/head/headscarf/black,
+		/datum/clothingbooth_item/head/headscarf/purple,
+		/datum/clothingbooth_item/head/headscarf/darkblue,
+		/datum/clothingbooth_item/head/headscarf/lightblue,
+		/datum/clothingbooth_item/head/headscarf/green,
+		/datum/clothingbooth_item/head/headscarf/yellow,
+		/datum/clothingbooth_item/head/headscarf/orange,
+		/datum/clothingbooth_item/head/headscarf/brown,
+		/datum/clothingbooth_item/head/headscarf/pink,
+		/datum/clothingbooth_item/head/headscarf/red,
+		/datum/clothingbooth_item/head/headscarf/white,
+	)
+	grouping_tags = list(
+		/datum/clothingbooth_grouping_tag/formality/casual,
+	)
+
+/datum/clothingbooth_grouping/dog_ears
+	name = "Dog Ears"
+	item_paths = list(
+		/datum/clothingbooth_item/head/dog_ears/white,
+		/datum/clothingbooth_item/head/dog_ears/black,
+		/datum/clothingbooth_item/head/dog_ears/blue,
+		/datum/clothingbooth_item/head/dog_ears/green,
+		/datum/clothingbooth_item/head/dog_ears/grey,
+		/datum/clothingbooth_item/head/dog_ears/orange,
+		/datum/clothingbooth_item/head/dog_ears/purple,
+		/datum/clothingbooth_item/head/dog_ears/red,
+		/datum/clothingbooth_item/head/dog_ears/yellow,
+	)
+	grouping_tags = list(
+		/datum/clothingbooth_grouping_tag/formality/costume,
 	)

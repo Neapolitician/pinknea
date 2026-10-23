@@ -15,13 +15,15 @@
 #define WORN_LIGHT_BREAKPROB 5
 
 TYPEINFO(/obj/item/light_parts)
+	analyser_flags = parent_type::analyser_flags | ANALYSER_ELECTRONIC
 	mats = 4
 
 /obj/item/light_parts
 	name = "fixture parts"
 	icon = 'icons/obj/lighting.dmi'
 	icon_state = "tube-fixture"
-	material_amt = 0.2
+	material_amt = MATERIAL::AMOUNT::SHEET * 2
+	can_arcplate = FALSE
 
 	var/installed_icon_state = "tube-empty"
 	var/installed_base_state = "tube"
@@ -30,6 +32,7 @@ TYPEINFO(/obj/item/light_parts)
 	var/light_type = /obj/item/light/tube
 	var/fitting = "tube"
 	var/install_type = INSTALL_WALL
+	var/has_bulb = TRUE
 
 	New()
 		..()
@@ -37,8 +40,11 @@ TYPEINFO(/obj/item/light_parts)
 
 	update_icon()
 		..()
-		var/image/light_image = SafeGetOverlayImage("light", src.icon, "[fitting]-light")
-		src.AddOverlays(light_image, "light")
+		if (src.has_bulb)
+			var/image/light_image = SafeGetOverlayImage("light", src.icon, "[fitting]-light")
+			src.AddOverlays(light_image, "light")
+			return
+		src.ClearSpecificOverlays("light")
 
 
 // For metal sheets. Can't easily change an item's vars the way it's set up (Convair880).
@@ -65,6 +71,8 @@ TYPEINFO(/obj/item/light_parts)
 	installed_icon_state = target.icon_state
 	installed_base_state = target.base_state
 	light_type = target.light_type
+	if (!target.inserted_lamp)
+		has_bulb = FALSE
 	fixture_type = target.type
 	fitting = target.fitting
 	if (fitting == "tube")
@@ -131,7 +139,10 @@ TYPEINFO(/obj/item/light_parts)
 	newlight.icon_state = src.installed_icon_state
 	newlight.base_state = src.installed_base_state
 	newlight.fitting = src.fitting
-	newlight.status = LIGHT_EMPTY
+	if (!src.has_bulb)
+		newlight.current_lamp.light_status = LIGHT_EMPTY
+		newlight.inserted_lamp = null
+		newlight.update()
 	newlight.add_fingerprint(user)
 	// this does the exact pixel positioning and stuff for the walls to line up with sprites
 	if (src.install_type == INSTALL_WALL)
@@ -178,7 +189,7 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 	plane = PLANE_NOSHADOW_ABOVE
 	text = ""
 	flags = FLUID_SUBMERGE | USEDELAY
-	material_amt = 0.2
+	material_amt = MATERIAL::AMOUNT::SHEET * 2
 
 	var/on = 0 // 1 if on, 0 if off
 	var/brightness = 1.6 // luminosity when on, also used in power calculation
@@ -246,6 +257,8 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 					directions = cardinal
 				for (var/dir in directions)
 					T = get_step(src,dir)
+					if(istype(T, /turf/simulated/wall/false_wall))
+						continue
 					if (istype(T,/turf/simulated/wall) || istype(T,/turf/unsimulated/wall) || (locate(/obj/mapping_helper/wingrille_spawn) in T) || (locate(/obj/window) in T))
 						var/is_jen_wall = 0 // jen walls' ceilings are narrower, so let's move the lights a bit further inward!
 						if (istype(T, /turf/simulated/wall/auto/jen) || istype(T, /turf/simulated/wall/auto/reinforced/jen))
@@ -279,6 +292,12 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 	bullet_act(obj/projectile/P)
 		. = ..()
 		src.broken(explode_rigged = TRUE)
+
+	overload_act()
+		if(current_lamp.light_status == LIGHT_EMPTY || current_lamp.light_status == LIGHT_BROKEN)
+			return FALSE
+		src.broken(nospark=FALSE, explode_rigged=TRUE)
+		return TRUE
 
 //big standing lamps
 /obj/machinery/light/flamp
@@ -493,6 +512,9 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 		..()
 		STOP_TRACKING_CAT(TR_CAT_STATION_EMERGENCY_LIGHTS)
 
+	overload_act()
+		return FALSE
+
 	exitsign
 		name = "illuminated exit sign"
 		desc = "This sign points the way to the escape shuttle."
@@ -511,6 +533,9 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 	removable_bulb = 0
 	install_type = INSTALL_WALL
 
+	overload_act()
+		return FALSE
+
 /obj/machinery/light/runway_light
 	name = "runway light"
 	desc = "A small light used to guide pods into hangars."
@@ -525,6 +550,10 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 	wallmounted = 0
 	removable_bulb = 0
 	install_type = INSTALL_FLOOR
+
+	overload_act()
+		return FALSE
+
 	delay2
 		icon_state = "runway20"
 		base_state = "runway2"
@@ -553,15 +582,22 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 				icon_state = "floor-broken"
 				on = 0
 
+///This type hell is already baked into a lot of maps so this macro exists to make it less insane
+#define DEFINE_DELAYS(_PATH)\
+_PATH/delay2{icon_state = "runway20"; base_state = "runway2"}\
+_PATH/delay3{icon_state = "runway30"; base_state = "runway3"}\
+_PATH/delay4{icon_state = "runway40"; base_state = "runway4"}\
+_PATH/delay5{icon_state = "runway50"; base_state = "runway5"}
+
 /obj/machinery/light/traffic_light
 	name = "warning light"
-	desc = "A small light used to warn when shuttle traffic is expected."
+	desc = "A small, hardened light used to warn when shuttle traffic is expected."
 	icon_state = "runway10"
 	base_state = "runway1"
 	fitting = "bulb"
 	brightness = 0.5
-	light_type = /obj/item/light/bulb
-	allowed_type = /obj/item/light/bulb
+	light_type = /obj/item/light/bulb/runway/traffic
+	allowed_type = /obj/item/light/bulb/runway/traffic
 	plane = PLANE_NOSHADOW_BELOW
 	on = 0
 	wallmounted = 0
@@ -575,6 +611,13 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 		if(src.connected_dock)
 			RegisterSignal(GLOBAL_SIGNAL, src.connected_dock, PROC_REF(dock_signal_handler))
 
+	ex_act(severity)
+		if(severity == 1)
+			..()
+
+	overload_act()
+		return FALSE
+
 	proc/dock_signal_handler(datum/holder, var/signal)
 		switch(signal)
 			if(DOCK_EVENT_INCOMING)
@@ -587,45 +630,73 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 				src.deactivate()
 
 	proc/activate()
-		color = warning_color
-		on = 1
-		update()
+		src.color = warning_color
+		src.on = TRUE
+		src.update()
 
 	proc/deactivate()
-		color = null
-		on = 0
-		update()
+		src.color = null
+		src.on = FALSE
+		src.update()
 
-	trader_left // matching mapping area convensions
-		connected_dock = COMSIG_DOCK_TRADER_WEST
+	// matching mapping area conventions
+/obj/machinery/light/traffic_light/trader_left
+	connected_dock = COMSIG_DOCK_TRADER_WEST
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/trader_left)
 
-		delay2
-			icon_state = "runway20"
-			base_state = "runway2"
-		delay3
-			icon_state = "runway30"
-			base_state = "runway3"
-		delay4
-			icon_state = "runway40"
-			base_state = "runway4"
-		delay5
-			icon_state = "runway50"
-			base_state = "runway5"
+/obj/machinery/light/traffic_light/trader_right
+	connected_dock = COMSIG_DOCK_TRADER_EAST
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/trader_right)
 
-	trader_right
-		connected_dock = COMSIG_DOCK_TRADER_EAST
-		delay2
-			icon_state = "runway20"
-			base_state = "runway2"
-		delay3
-			icon_state = "runway30"
-			base_state = "runway3"
-		delay4
-			icon_state = "runway40"
-			base_state = "runway4"
-		delay5
-			icon_state = "runway50"
-			base_state = "runway5"
+/obj/machinery/light/traffic_light/trader_diner
+	connected_dock = COMSIG_DOCK_TRADER_DINER
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/trader_diner)
+
+/obj/machinery/light/traffic_light/mining_station
+	connected_dock = COMSIG_DOCK_MINING_STATION
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/mining_station)
+
+/obj/machinery/light/traffic_light/mining_diner
+	connected_dock = COMSIG_DOCK_MINING_DINER
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/mining_diner)
+
+/obj/machinery/light/traffic_light/mining_outpost
+	connected_dock = COMSIG_DOCK_MINING_OUTPOST
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/mining_outpost)
+
+/obj/machinery/light/traffic_light/john_owlery
+	connected_dock = COMSIG_DOCK_JOHN_OWLERY
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/john_owlery)
+
+/obj/machinery/light/traffic_light/john_diner
+	connected_dock = COMSIG_DOCK_JOHN_DINER
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/john_diner)
+
+/obj/machinery/light/traffic_light/john_outpost
+	connected_dock = COMSIG_DOCK_JOHN_OUTPOST
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/john_outpost)
+
+/obj/machinery/light/traffic_light/research_station
+	connected_dock = COMSIG_DOCK_RESEARCH_STATION
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/research_station)
+
+/obj/machinery/light/traffic_light/research_outpost
+	connected_dock = COMSIG_DOCK_RESEARCH_OUTPOST
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/research_outpost)
+
+/obj/machinery/light/traffic_light/medical_asylum
+	connected_dock = COMSIG_DOCK_MEDICAL_ASYLUM
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/medical_asylum)
+
+/obj/machinery/light/traffic_light/medical_medbay
+	connected_dock = COMSIG_DOCK_MEDICAL_MEDBAY
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/medical_medbay)
+
+/obj/machinery/light/traffic_light/medical_pathology
+	connected_dock = COMSIG_DOCK_MEDICAL_PATHOLOGY
+DEFINE_DELAYS(/obj/machinery/light/traffic_light/medical_pathology)
+
+#undef DEFINE_DELAYS
 
 // Traffic lights on/off is signal controlled; light switches should not affect us.
 /obj/machinery/light/traffic_light/power_change()
@@ -655,6 +726,7 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 	desc = "A large portable light tripod."
 	density = 1
 	anchored = ANCHORED
+	plane = PLANE_DEFAULT
 	icon_state = "tripod1"
 	base_state = "tripod"
 	fitting = "bulb"
@@ -862,10 +934,12 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 						message_admins("[key_name(current_lamp.rigger)]'s rigged bulb exploded in [src.loc.loc], [log_loc(src)].")
 						logTheThing(LOG_COMBAT, current_lamp.rigger, "'s rigged bulb exploded in [current_lamp.rigger.loc.loc] ([log_loc(src)])")
 					explode()
+				#ifndef STOP_BREAKING_THE_FUCKING_LIGHTS_I_WANT_TO_SEE_SHIT
 				if(prob(current_lamp.breakprob))
 					src.do_break()
 				if(prob(current_lamp.burnprob))
 					src.do_burn_out()
+				#endif
 			if (LIGHT_BURNED)
 				if(prob(current_lamp.breakprob))
 					src.do_break()
@@ -899,7 +973,14 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 	elecflash(src, radius = 1, power = 2, exclude_center = 0)
 	logTheThing(LOG_STATION, null, "Light '[name]' broke itself (breakprob: [current_lamp.breakprob]) at ([log_loc(src)])")
 
+/obj/machinery/light/clamp_act(mob/clamper, obj/item/clamp)
+	if (current_lamp.light_status != LIGHT_BROKEN || current_lamp.light_status != LIGHT_EMPTY)
+		src.do_break()
+		return TRUE
+
 /obj/machinery/light/proc/do_burn_out()
+	if(src.current_lamp.light_status != LIGHT_OK)
+		return
 	var/original_brightness = src.light.brightness
 	playsound(src, 'sound/effects/snaptape.ogg', 30, TRUE)
 	src.light.set_brightness(original_brightness * 3)
@@ -1050,7 +1131,7 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 
 
 		boutput(user, "You stick \the [W.name] into the light socket!")
-		user.lastattacked = src
+		user.lastattacked = get_weakref(src)
 		if(has_power() && (W.flags & CONDUCT))
 			if(!user.bioHolder.HasEffect("resist_electric"))
 				src.electrocute(user, 75, null, 20000)
@@ -1058,7 +1139,8 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 
 	// attempt to break the light
 	else if(current_lamp.light_status != LIGHT_BROKEN)
-		user.lastattacked = src
+		attack_particle(user, src)
+		user.lastattacked = get_weakref(src)
 		if(prob(1+W.force * 5))
 
 			boutput(user, "You hit the light, and it smashes!")
@@ -1079,6 +1161,7 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 
 		else
 			boutput(user, "You hit the light!")
+			playsound(src.loc, 'sound/impact_sounds/Glass_Hit_1.ogg', 100, 1)
 
 /obj/machinery/light/proc/uninstall_fixture()
 	var/obj/item/light_parts/parts = new /obj/item/light_parts(get_turf(src))
@@ -1161,7 +1244,7 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 		return
 
 	if(current_lamp.light_status == LIGHT_OK || current_lamp.light_status == LIGHT_BURNED)
-		playsound(src.loc, 'sound/impact_sounds/Glass_Hit_1.ogg', 75, 1)
+		playsound(src.loc, "sound/impact_sounds/Glass_Shatter_[rand(1,3)].ogg", 75, 1)
 
 	if(!nospark)
 		if(on)
@@ -1286,6 +1369,7 @@ ADMIN_INTERACT_PROCS(/obj/machinery/light, proc/broken, proc/admin_toggle, proc/
 // will fit into empty /obj/machinery/light of the corresponding type
 
 TYPEINFO(/obj/item/light)
+	analyser_flags = parent_type::analyser_flags | ANALYSER_ELECTRONIC
 	mats = 1
 
 /obj/item/light
@@ -1658,6 +1742,12 @@ TYPEINFO(/obj/item/light)
 
 	runway
 		burnprob = 0
+
+		traffic
+			color_r = 1
+			color_g = 0.67
+			color_b = 0.67
+
 
 /obj/item/light/big_bulb
 	name = "beacon bulb"

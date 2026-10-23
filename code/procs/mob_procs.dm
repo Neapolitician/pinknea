@@ -131,8 +131,8 @@
 	. = ..(walking_matters, (src.client?.check_key(KEY_RUN) && src.get_stamina() > STAMINA_SPRINT), ignore_actual_delay)
 
 /mob/proc/slip(walking_matters = 0, running = 0, ignore_actual_delay = 0, throw_type=THROW_SLIP, list/params=null)
-	. = null
 	SHOULD_CALL_PARENT(1)
+	. = null
 
 	if (!src.can_slip())
 		return
@@ -166,14 +166,21 @@
 		if(throw_type == THROW_PEEL_SLIP)
 			params += list("peel_stun"=clamp(1.1 SECONDS * intensity, 1 SECOND, 5 SECONDS))
 			throw_speed = 0.5
+			if (src.client?.player)
+				var/datum/eventRecord/BananaSlip/bananaSlipEvent = new
+				bananaSlipEvent.buildAndSend(src, intensity)
 			var/list/datum/thrown_thing/existing_throws = global.throwing_controller.throws_of_atom(src)
-			if(length(existing_throws))
+			if (length(existing_throws))
 				for(var/datum/thrown_thing/thr as anything in existing_throws)
 					if(thr.throw_type & THROW_PEEL_SLIP)
 						thr.target_x = null
 						thr.target_y = null
+						thr.params["slip_objs"] ||= list()
+						thr.params["slip_objs"] += params["slip_obj"]
 						thr.range = max(thr.range, thr.dist_travelled + throw_range)
 						return 1
+			else
+				params["slip_objs"] = list(params["slip_obj"])
 		else
 			params += list("stun"=clamp(1.1 SECONDS * intensity, 1 SECOND, 5 SECONDS))
 		game_stats.Increment("slips")
@@ -834,67 +841,6 @@
 			playsound(src.loc, "sound/voice/blob/blobdamaged[rand(1, 3)].ogg", 75, 1)
 			return TRUE
 	return FALSE
-
-/mob/proc/saylist(var/message, var/list/heard, var/list/olocs, var/thickness, var/italics, var/list/processed, var/use_voice_name = 0, var/image/chat_maptext/assoc_maptext = null)
-	var/message_a
-
-	message_a = src.say_quote(message)
-
-	if (italics)
-		message_a = "<i>[message_a]</i>"
-
-	var/my_name = "<span class='name' data-ctx='\ref[src.mind]'>[src.voice_name]</span>"
-	if (!use_voice_name)
-		my_name = src.get_heard_name()
-	var/rendered = SPAN_SAY("[my_name] [SPAN_MESSAGE("[message_a]")]")
-
-	var/rendered_outside = null
-	if (length(olocs))
-		/// outermost movable atom in the chain our mob is in, used to determine how text will look
-		var/atom/movable/outermost = olocs[length(olocs)]
-
-		/// determines if we're located on a spike for special handling
-		var/obj/head_on_spike/spike = locate() in olocs
-		if (spike)
-			outermost = spike
-			thickness = -1 // dont muffle at all for heads on spikes
-		else
-			/// determine if we're atleast in an item held by a mob, such as a backpack
-			for (var/obj/item/I in olocs)
-				if (ismob(I.loc))
-					outermost = I // set it so it appears as what we're in when talking
-
-		if (thickness < 0)
-			rendered_outside = rendered
-		else if (thickness == 0)
-			rendered_outside = SPAN_SAY("[my_name] (on [bicon(outermost)] [outermost]) [SPAN_MESSAGE("[message_a]")]")
-		else if (thickness < 10)
-			rendered_outside = SPAN_SAY("[my_name] (inside [bicon(outermost)] [outermost]) [SPAN_MESSAGE("[message_a]")]")
-		else if (thickness < 20)
-			rendered_outside = SPAN_SAY("muffled <span class='name' data-ctx='\ref[src.mind]'>[src.voice_name]</span> (inside [bicon(outermost)] [outermost]) [SPAN_MESSAGE("[message_a]")]")
-
-	for (var/mob/M in heard)
-		if (M in processed)
-			continue
-		processed += M
-		var/thisR = rendered
-
-		if (olocs.len && !(M.loc in olocs))
-			if (rendered_outside)
-				thisR = rendered_outside
-			else
-				continue
-		else
-			if (isghostdrone(M) && !isghostdrone(src) && !istype(M, /mob/living/silicon/ghostdrone/deluxe))
-				thisR = SPAN_SAY("<span class='name' data-ctx='\ref[src.mind]'>[src.voice_name]</span> [SPAN_MESSAGE("[message_a]")]")
-
-		if (M.client && (istype(M, /mob/dead/observer)||M.client.holder) && src.mind)
-			thisR = "<span class='adminHearing' data-ctx='[M.client.chatOutput.getContextFlags()]'>[thisR]</span>"
-		M.heard_say(src, message)
-		M.show_message(thisR, 2, assoc_maptext = assoc_maptext)
-
-	return processed
-
 
 /mob/proc/clothing_protects_from_chems()
 	.=0

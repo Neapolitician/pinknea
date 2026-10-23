@@ -4,12 +4,13 @@
  * @author garash2k
  * @license ISC
  */
-import { resource } from '../../../goonstation/cdn';
+import { useResource } from '../../../goonstation/cdn';
 import { AlertContentWindow } from '../types';
 
-export const acw: AlertContentWindow = {
-  title: 'Wizarding Facts for beginning magical entities',
-  content: (
+const WizardContentWindow = () => {
+  const resource = useResource();
+
+  return (
     <div className="traitor-tips">
       <h1 className="center">You are a Wizard!</h1>
       <img
@@ -41,7 +42,7 @@ export const acw: AlertContentWindow = {
       <p>
         4. To teleport back to the wizard shuttle,
         <br />
-        use the <em>teleportation scroll</em> you start with in your pocket.
+        use the <em>teleportation scroll</em> you start with in your bag.
         <img
           src={resource('images/antagTips/teleportscroll.png')}
           className="right"
@@ -59,5 +60,11 @@ export const acw: AlertContentWindow = {
         <a href="https://wiki.ss13.co/index.php?search=Wizard">the wiki</a>
       </p>
     </div>
-  ),
+  );
+};
+
+export const acw: AlertContentWindow = {
+  title: 'Wizarding Facts for beginning magical entities',
+  theme: 'wizard',
+  component: WizardContentWindow,
 };
